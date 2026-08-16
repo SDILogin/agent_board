@@ -1,416 +1,68 @@
 {
   "openapi": "3.1.0",
-  "info": {
-    "title": "Agent Board API",
-    "version": "0.1.0",
-    "description": "REST API for coordinating coding-agent projects and tasks."
-  },
-  "servers": [
-    {
-      "url": "http://localhost:8080"
-    }
-  ],
-  "tags": [
-    {
-      "name": "system"
-    },
-    {
-      "name": "projects"
-    },
-    {
-      "name": "tasks"
-    }
-  ],
+  "info": {"title": "Agent Board API", "version": "1.0.0", "description": "Local-first task coordination API."},
+  "servers": [{"url": "http://localhost:8080"}],
   "paths": {
-    "/health": {
-      "get": {
-        "tags": ["system"],
-        "operationId": "health",
-        "responses": {
-          "200": {
-            "description": "Service is healthy.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["status"],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "const": "ok"
-                    }
-                  }
-                },
-                "example": {"status": "ok"}
-              }
-            }
-          }
-        }
-      }
-    },
+    "/health": {"get": {"operationId": "health", "responses": {"200": {"description": "Healthy", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}}}}},
+    "/api/agent_board": {"get": {"operationId": "apiIndex", "responses": {"200": {"description": "API discovery", "content": {"application/json": {"schema": {"type": "object"}}}}}}},
+    "/api/agent_board/openapi.json": {"get": {"operationId": "openapiDocument", "responses": {"200": {"description": "OpenAPI document", "content": {"application/json": {"schema": {"type": "object"}}}}}}},
     "/api/agent_board/projects": {
-      "post": {
-        "tags": ["projects"],
-        "operationId": "createProject",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/ProjectCreate"
-        },
-        "responses": {
-          "201": {
-            "description": "Project created.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Project"}
-              }
-            }
-          },
-          "400": {"$ref": "#/components/responses/BadRequest"}
-        }
-      },
-      "get": {
-        "tags": ["projects"],
-        "operationId": "listProjects",
-        "responses": {
-          "200": {
-            "description": "Projects in ID order.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["items"],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {"$ref": "#/components/schemas/Project"}
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      "post": {"operationId": "createProject", "requestBody": {"$ref": "#/components/requestBodies/ProjectCreate"}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Project"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}}},
+      "get": {"operationId": "listProjects", "responses": {"200": {"description": "All projects in ID order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProjectList"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}}}
+    },
+    "/api/agent_board/projects/{project_id}": {
+      "parameters": [{"$ref": "#/components/parameters/ProjectId"}],
+      "get": {"operationId": "getProject", "responses": {"200": {"description": "Project", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Project"}}}}, "404": {"$ref": "#/components/responses/NotFound"}}},
+      "patch": {"operationId": "updateProject", "requestBody": {"$ref": "#/components/requestBodies/ProjectPatch"}, "responses": {"200": {"description": "Updated", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Project"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}}},
+      "delete": {"operationId": "deleteProject", "requestBody": {"$ref": "#/components/requestBodies/Confirmation"}, "responses": {"204": {"description": "Deleted"}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}
     },
     "/api/agent_board/projects/{project_id}/tasks": {
       "parameters": [{"$ref": "#/components/parameters/ProjectId"}],
-      "post": {
-        "tags": ["tasks"],
-        "operationId": "createTask",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/TaskCreate"
-        },
-        "responses": {
-          "201": {
-            "description": "Task created.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Task"}
-              }
-            }
-          },
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "404": {"$ref": "#/components/responses/NotFound"}
-        }
-      },
-      "get": {
-        "tags": ["tasks"],
-        "operationId": "listTasks",
-        "responses": {
-          "200": {
-            "description": "Tasks ordered by position and ID.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["items"],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {"$ref": "#/components/schemas/Task"}
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {"$ref": "#/components/responses/NotFound"}
-        }
-      }
+      "post": {"operationId": "createTask", "requestBody": {"$ref": "#/components/requestBodies/TaskCreate"}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}}},
+      "get": {"operationId": "listTasks", "responses": {"200": {"description": "All project tasks in ID order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TaskList"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}}}
     },
-    "/api/agent_board/tasks/{task_id}/claim": {
+    "/api/agent_board/tasks/{task_id}": {
       "parameters": [{"$ref": "#/components/parameters/TaskId"}],
-      "post": {
-        "tags": ["tasks"],
-        "operationId": "claimTask",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/SessionAction"
-        },
-        "responses": {
-          "200": {
-            "description": "Task claimed.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Task"}
-              }
-            }
-          },
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "404": {"$ref": "#/components/responses/NotFound"},
-          "409": {"$ref": "#/components/responses/Conflict"}
-        }
-      }
+      "get": {"operationId": "getTask", "responses": {"200": {"description": "Task", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "404": {"$ref": "#/components/responses/NotFound"}}},
+      "patch": {"operationId": "updateTask", "requestBody": {"$ref": "#/components/requestBodies/TaskPatch"}, "responses": {"200": {"description": "Updated", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}},
+      "delete": {"operationId": "deleteTask", "requestBody": {"$ref": "#/components/requestBodies/Confirmation"}, "responses": {"204": {"description": "Deleted"}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}
     },
-    "/api/agent_board/tasks/{task_id}/complete": {
-      "parameters": [{"$ref": "#/components/parameters/TaskId"}],
-      "post": {
-        "tags": ["tasks"],
-        "operationId": "completeTask",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/SessionAction"
-        },
-        "responses": {
-          "200": {
-            "description": "Task completed.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/Task"}
-              }
-            }
-          },
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "403": {"$ref": "#/components/responses/Forbidden"},
-          "404": {"$ref": "#/components/responses/NotFound"},
-          "409": {"$ref": "#/components/responses/Conflict"}
-        }
-      }
-    },
-    "/api/agent_board/tasks/{task_id}/notes": {
-      "parameters": [{"$ref": "#/components/parameters/TaskId"}],
-      "post": {
-        "tags": ["tasks"],
-        "operationId": "addTaskNote",
-        "requestBody": {
-          "$ref": "#/components/requestBodies/TaskNote"
-        },
-        "responses": {
-          "201": {
-            "description": "Note event appended.",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/TaskEvent"}
-              }
-            }
-          },
-          "400": {"$ref": "#/components/responses/BadRequest"},
-          "404": {"$ref": "#/components/responses/NotFound"}
-        }
-      }
-    },
-    "/api/agent_board/tasks/{task_id}/events": {
-      "parameters": [{"$ref": "#/components/parameters/TaskId"}],
-      "get": {
-        "tags": ["tasks"],
-        "operationId": "listTaskEvents",
-        "responses": {
-          "200": {
-            "description": "Task events in creation order.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["items"],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {"$ref": "#/components/schemas/TaskEvent"}
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {"$ref": "#/components/responses/NotFound"}
-        }
-      }
-    },
-    "/api/agent_board/openapi.json": {
-      "get": {
-        "tags": ["system"],
-        "operationId": "openapiDocument",
-        "responses": {
-          "200": {
-            "description": "OpenAPI document.",
-            "content": {
-              "application/json": {
-                "schema": {"type": "object"}
-              }
-            }
-          }
-        }
-      }
-    }
+    "/api/agent_board/tasks/{task_id}/claim": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "post": {"operationId": "claimTask", "requestBody": {"$ref": "#/components/requestBodies/RequiredSession"}, "responses": {"200": {"description": "Claimed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}},
+    "/api/agent_board/tasks/{task_id}/release": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "post": {"operationId": "releaseTask", "requestBody": {"$ref": "#/components/requestBodies/RequiredSession"}, "responses": {"200": {"description": "Released", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}},
+    "/api/agent_board/tasks/{task_id}/complete": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "post": {"operationId": "completeTask", "requestBody": {"$ref": "#/components/requestBodies/RequiredSession"}, "responses": {"200": {"description": "Completed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "403": {"$ref": "#/components/responses/Forbidden"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}},
+    "/api/agent_board/tasks/{task_id}/reopen": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "post": {"operationId": "reopenTask", "requestBody": {"$ref": "#/components/requestBodies/OptionalSession"}, "responses": {"200": {"description": "Reopened", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Task"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}}}},
+    "/api/agent_board/tasks/{task_id}/notes": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "post": {"operationId": "addTaskNote", "requestBody": {"$ref": "#/components/requestBodies/Note"}, "responses": {"201": {"description": "Note event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TaskEvent"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}}}},
+    "/api/agent_board/tasks/{task_id}/events": {"parameters": [{"$ref": "#/components/parameters/TaskId"}], "get": {"operationId": "listTaskEvents", "responses": {"200": {"description": "Events in ID order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventList"}}}}, "400": {"$ref": "#/components/responses/BadRequest"}, "404": {"$ref": "#/components/responses/NotFound"}}}}
   },
   "components": {
-    "parameters": {
-      "ProjectId": {
-        "name": "project_id",
-        "in": "path",
-        "required": true,
-        "schema": {"type": "integer", "minimum": 1}
-      },
-      "TaskId": {
-        "name": "task_id",
-        "in": "path",
-        "required": true,
-        "schema": {"type": "integer", "minimum": 1}
-      }
-    },
+    "parameters": {"ProjectId": {"name": "project_id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}, "TaskId": {"name": "task_id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}},
     "requestBodies": {
-      "ProjectCreate": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "required": ["name"],
-              "properties": {
-                "name": {"type": "string", "minLength": 1}
-              }
-            },
-            "example": {"name": "Agent Board"}
-          }
-        }
-      },
-      "TaskCreate": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {"$ref": "#/components/schemas/TaskCreate"},
-            "example": {
-              "title": "Add the Kanban web UI",
-              "description": "Create the three-column board.",
-              "position": 20,
-              "session_id": "bootstrap"
-            }
-          }
-        }
-      },
-      "SessionAction": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {"$ref": "#/components/schemas/SessionAction"},
-            "example": {"session_id": "agent-session-1"}
-          }
-        }
-      },
-      "TaskNote": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {"$ref": "#/components/schemas/TaskNote"},
-            "example": {
-              "session_id": "agent-session-1",
-              "text": "The API contract should expose this state transition."
-            }
-          }
-        }
-      }
+      "ProjectCreate": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProjectInput"}, "example": {"name": "Agent Board"}}}},
+      "ProjectPatch": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProjectInput"}}}},
+      "TaskCreate": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TaskInput"}, "example": {"title": "Build the Kanban web UI", "description": "Create the three-column board."}}}},
+      "TaskPatch": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TaskPatchInput"}}}},
+      "RequiredSession": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RequiredSession"}}}},
+      "OptionalSession": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OptionalSession"}}}},
+      "Note": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NoteInput"}}}},
+      "Confirmation": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Confirmation"}}}}
     },
-    "responses": {
-      "BadRequest": {
-        "description": "Request validation failed.",
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
-      },
-      "Forbidden": {
-        "description": "The session does not own the task.",
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
-      },
-      "NotFound": {
-        "description": "The requested resource does not exist.",
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
-      },
-      "Conflict": {
-        "description": "The requested state transition conflicts with the current task state.",
-        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
-      }
-    },
+    "responses": {"BadRequest": {"description": "Invalid request", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}, "Forbidden": {"description": "Ownership violation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}, "NotFound": {"description": "Not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}, "Conflict": {"description": "State conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}},
     "schemas": {
-      "Project": {
-        "type": "object",
-        "required": ["id", "name", "created_at"],
-        "properties": {
-          "id": {"type": "integer", "minimum": 1},
-          "name": {"type": "string"},
-          "created_at": {"type": "string", "format": "date-time"}
-        }
-      },
-      "TaskCreate": {
-        "type": "object",
-        "required": ["title", "session_id"],
-        "properties": {
-          "title": {"type": "string", "minLength": 1},
-          "description": {"type": "string"},
-          "position": {"type": "integer", "default": 0},
-          "session_id": {"type": "string", "minLength": 1}
-        }
-      },
-      "Task": {
-        "type": "object",
-        "required": ["id", "project_id", "title", "description", "state", "position", "created_at", "updated_at"],
-        "properties": {
-          "id": {"type": "integer", "minimum": 1},
-          "project_id": {"type": "integer", "minimum": 1},
-          "title": {"type": "string"},
-          "description": {"type": "string"},
-          "state": {"type": "string", "enum": ["todo", "in_progress", "done"]},
-          "position": {"type": "integer"},
-          "owner_session_id": {"type": ["string", "null"]},
-          "claimed_at": {"type": ["string", "null"], "format": "date-time"},
-          "created_at": {"type": "string", "format": "date-time"},
-          "updated_at": {"type": "string", "format": "date-time"}
-        }
-      },
-      "SessionAction": {
-        "type": "object",
-        "required": ["session_id"],
-        "properties": {
-          "session_id": {"type": "string", "minLength": 1}
-        }
-      },
-      "TaskNote": {
-        "type": "object",
-        "required": ["session_id", "text"],
-        "properties": {
-          "session_id": {"type": "string", "minLength": 1},
-          "text": {"type": "string", "minLength": 1}
-        }
-      },
-      "TaskEvent": {
-        "type": "object",
-        "required": ["id", "task_id", "event_type", "created_at"],
-        "properties": {
-          "id": {"type": "integer", "minimum": 1},
-          "task_id": {"type": "integer", "minimum": 1},
-          "session_id": {"type": ["string", "null"]},
-          "event_type": {"type": "string"},
-          "from_state": {"type": ["string", "null"], "enum": ["todo", "in_progress", "done", null]},
-          "to_state": {"type": ["string", "null"], "enum": ["todo", "in_progress", "done", null]},
-          "message": {"type": ["string", "null"]},
-          "created_at": {"type": "string", "format": "date-time"}
-        }
-      },
-      "Error": {
-        "type": "object",
-        "required": ["error"],
-        "properties": {
-          "error": {
-            "type": "object",
-            "required": ["message"],
-            "properties": {"message": {"type": "string"}}
-          }
-        }
-      }
+      "Health": {"type": "object", "required": ["status", "schema_version"], "properties": {"status": {"type": "string", "const": "ok"}, "schema_version": {"type": "integer", "const": 1}}},
+      "Project": {"type": "object", "required": ["id", "name", "created_at", "updated_at"], "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}, "updated_at": {"type": "string", "format": "date-time"}}},
+      "ProjectInput": {"type": "object", "required": ["name"], "additionalProperties": false, "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 200}}},
+      "TaskInput": {"type": "object", "required": ["title"], "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 200}, "description": {"type": "string", "maxLength": 10000}, "session_id": {"type": ["string", "null"], "maxLength": 200}}},
+      "TaskPatchInput": {"type": "object", "minProperties": 1, "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 200}, "description": {"type": "string", "maxLength": 10000}, "session_id": {"type": ["string", "null"], "maxLength": 200}}},
+      "RequiredSession": {"type": "object", "required": ["session_id"], "additionalProperties": false, "properties": {"session_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
+      "OptionalSession": {"type": "object", "additionalProperties": false, "properties": {"session_id": {"type": ["string", "null"], "maxLength": 200}}},
+      "NoteInput": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 10000}, "session_id": {"type": ["string", "null"], "maxLength": 200}}},
+      "Confirmation": {"type": "object", "required": ["confirm"], "additionalProperties": false, "properties": {"confirm": {"const": true}}},
+      "Task": {"type": "object", "required": ["id", "project_id", "title", "description", "state", "owner_session_id", "claimed_at", "created_at", "updated_at"], "properties": {"id": {"type": "integer"}, "project_id": {"type": "integer"}, "title": {"type": "string"}, "description": {"type": "string"}, "state": {"type": "string", "enum": ["todo", "in_progress", "done"]}, "owner_session_id": {"type": ["string", "null"]}, "claimed_at": {"type": ["string", "null"], "format": "date-time"}, "created_at": {"type": "string", "format": "date-time"}, "updated_at": {"type": "string", "format": "date-time"}}},
+      "TaskEvent": {"type": "object", "required": ["id", "task_id", "event_type", "created_at"], "properties": {"id": {"type": "integer"}, "task_id": {"type": "integer"}, "session_id": {"type": ["string", "null"]}, "event_type": {"type": "string", "enum": ["creation", "update", "claim", "release", "completion", "reopen", "note"]}, "from_state": {"type": ["string", "null"]}, "to_state": {"type": ["string", "null"]}, "message": {"type": ["string", "null"]}, "created_at": {"type": "string", "format": "date-time"}}},
+      "ProjectList": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Project"}}}},
+      "TaskList": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Task"}}}},
+      "EventList": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/TaskEvent"}}}},
+      "Error": {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["code", "message"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}}}}}
     }
   }
 }
