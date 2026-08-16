@@ -1,0 +1,21 @@
+services:
+  database:
+    build:
+      context: .
+    environment:
+      AGENT_BOARD_DB_PATH: /var/lib/agent_board/agent_board.db
+    init: true
+    restart: unless-stopped
+    volumes:
+      - agent_board_data:/var/lib/agent_board
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - sqlite3 /var/lib/agent_board/agent_board.db "PRAGMA quick_check;" | grep -qx ok
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
+
+volumes:
+  agent_board_data:
