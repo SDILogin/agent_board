@@ -19,4 +19,4 @@ VOLUME ["/var/lib/agent_board"]
 EXPOSE 8080
 
 ENTRYPOINT ["/opt/agent_board/docker/entrypoint.sh"]
-CMD ["uv", "run", "--frozen", "flask", "--app", "agent_board:create_app", "run", "--host=0.0.0.0", "--port=8080"]
+CMD ["uv", "run", "--frozen", "--no-dev", "flask", "--app", "agent_board:create_app", "run", "--host=0.0.0.0", "--port=8080"]

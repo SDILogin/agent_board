@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>Agent Board</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='board.css') }}">
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">AB</span>
+        <div>
+          <p class="eyebrow">Local-first coordination</p>
+          <h1>Agent Board</h1>
+        </div>
+      </div>
+      <div class="toolbar" aria-label="Board controls">
+        <label for="project-select">Project</label>
+        <select id="project-select" disabled>
+          <option>Loading projects…</option>
+        </select>
+        <button id="refresh-button" class="button button-secondary" type="button">
+          Refresh
+        </button>
+      </div>
+      <p id="updated-at" class="updated-at" aria-live="polite">Loading…</p>
+    </header>
+
+    <main class="page-shell">
+      <section id="status-banner" class="status-banner" role="status" hidden>
+        <div>
+          <strong id="status-title">Board is out of date</strong>
+          <p id="status-message">The latest data could not be loaded.</p>
+        </div>
+        <button id="retry-button" class="button button-secondary" type="button">Try again</button>
+      </section>
+
+      <section id="empty-state" class="empty-state" hidden>
+        <p class="eyebrow">Nothing to inspect yet</p>
+        <h2>No projects available</h2>
+        <p>Create a project through the Agent Board API, then refresh this page.</p>
+      </section>
+
+      <section id="board" class="board" aria-label="Project task board" hidden>
+        <div class="column column-todo" data-state="todo">
+          <div class="column-heading">
+            <div>
+              <p class="column-kicker">Queue</p>
+              <h2>TODO</h2>
+            </div>
+            <span id="todo-count" class="count-badge">0</span>
+          </div>
+          <div id="todo-list" class="task-list" aria-label="Todo tasks"></div>
+        </div>
+        <div class="column column-in-progress" data-state="in_progress">
+          <div class="column-heading">
+            <div>
+              <p class="column-kicker">Active work</p>
+              <h2>IN PROGRESS</h2>
+            </div>
+            <span id="in-progress-count" class="count-badge">0</span>
+          </div>
+          <div id="in-progress-list" class="task-list" aria-label="In progress tasks"></div>
+        </div>
+        <div class="column column-done" data-state="done">
+          <div class="column-heading">
+            <div>
+              <p class="column-kicker">Completed</p>
+              <h2>DONE</h2>
+            </div>
+            <span id="done-count" class="count-badge">0</span>
+          </div>
+          <div id="done-list" class="task-list" aria-label="Done tasks"></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="task-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-shell">
+        <div class="dialog-heading">
+          <div>
+            <p id="dialog-task-id" class="eyebrow"></p>
+            <h2 id="dialog-title">Task details</h2>
+          </div>
+          <button id="dialog-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+        </div>
+        <p id="dialog-description" class="dialog-description"></p>
+        <dl id="dialog-metadata" class="metadata-grid"></dl>
+        <section class="events-section" aria-labelledby="events-heading">
+          <div class="section-heading">
+            <h3 id="events-heading">History</h3>
+            <span id="events-status" class="muted-label"></span>
+          </div>
+          <ol id="event-list" class="event-list"></ol>
+        </section>
+      </div>
+    </dialog>
+
+    <script type="module" src="{{ url_for('static', filename='board.js') }}"></script>
+  </body>
+</html>

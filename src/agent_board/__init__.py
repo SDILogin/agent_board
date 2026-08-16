@@ -24,8 +24,10 @@ def create_app(test_config=None):
     app.teardown_appcontext(close_db)
 
     from .api import api_bp
+    from .web import web_bp
 
     app.register_blueprint(api_bp)
+    app.register_blueprint(web_bp)
 
     @app.get("/health")
     def health():
