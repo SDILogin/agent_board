@@ -1,0 +1,21 @@
+[project]
+name = "agent-board"
+version = "0.1.0"
+description = "A local-first task board for coordinating coding agents"
+requires-python = ">=3.13"
+dependencies = [
+    "Flask>=3.1,<4",
+]
+
+[dependency-groups]
+dev = [
+    "openapi-spec-validator>=0.7,<1",
+    "pytest>=8.3,<9",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

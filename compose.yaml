@@ -1,17 +1,19 @@
 services:
-  database:
+  app:
     build:
       context: .
     environment:
       AGENT_BOARD_DB_PATH: /var/lib/agent_board/agent_board.db
     init: true
     restart: unless-stopped
+    ports:
+      - "8080:8080"
     volumes:
       - agent_board_data:/var/lib/agent_board
     healthcheck:
       test:
         - CMD-SHELL
-        - sqlite3 /var/lib/agent_board/agent_board.db "PRAGMA quick_check;" | grep -qx ok
+        - wget -q -O /dev/null http://127.0.0.1:8080/health
       interval: 5s
       timeout: 3s
       retries: 5
