@@ -37,6 +37,11 @@
         <button id="retry-button" class="button button-secondary" type="button">Try again</button>
       </section>
 
+      <section id="link-notice" class="link-notice" role="status" hidden>
+        <strong>Link updated</strong>
+        <p id="link-notice-message"></p>
+      </section>
+
       <section id="empty-state" class="empty-state" hidden>
         <p class="eyebrow">Nothing to inspect yet</p>
         <h2>No projects available</h2>
@@ -84,7 +89,12 @@
             <p id="dialog-task-id" class="eyebrow"></p>
             <h2 id="dialog-title">Task details</h2>
           </div>
-          <button id="dialog-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+          <div class="dialog-actions">
+            <button id="dialog-copy" class="button button-secondary copy-button" type="button">
+              Copy reference
+            </button>
+            <button id="dialog-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+          </div>
         </div>
         <p id="dialog-description" class="dialog-description"></p>
         <dl id="dialog-metadata" class="metadata-grid"></dl>
@@ -97,6 +107,8 @@
         </section>
       </div>
     </dialog>
+
+    <p id="copy-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <script type="module" src="{{ url_for('static', filename='board.js') }}"></script>
   </body>

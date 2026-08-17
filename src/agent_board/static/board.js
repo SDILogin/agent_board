@@ -9,9 +9,13 @@ const elements = {
   retryButton: document.querySelector("#retry-button"),
   statusBanner: document.querySelector("#status-banner"),
   statusMessage: document.querySelector("#status-message"),
+  linkNotice: document.querySelector("#link-notice"),
+  linkNoticeMessage: document.querySelector("#link-notice-message"),
   updatedAt: document.querySelector("#updated-at"),
+  copyStatus: document.querySelector("#copy-status"),
   dialog: document.querySelector("#task-dialog"),
   dialogClose: document.querySelector("#dialog-close"),
+  dialogCopy: document.querySelector("#dialog-copy"),
   dialogTaskId: document.querySelector("#dialog-task-id"),
   dialogTitle: document.querySelector("#dialog-title"),
   dialogDescription: document.querySelector("#dialog-description"),
@@ -37,36 +41,32 @@ const state = {
   openTaskId: null,
   events: [],
   refreshing: false,
+  refreshPending: false,
   hasLoaded: false,
   lastUpdated: null,
+  openedFromDirectLink: false,
 };
 
-function apiError(message) {
+function apiError(message, status = null) {
   const error = new Error(message);
-  error.isApiError = true;
+  error.status = status;
   return error;
 }
 
 async function fetchJson(path) {
   let response;
   try {
-    response = await fetch(path, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
+    response = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
   } catch (_error) {
     throw apiError("The Agent Board API is unavailable.");
   }
-
   let payload;
   try {
     payload = await response.json();
   } catch (_error) {
-    throw apiError("The Agent Board API returned an invalid response.");
+    throw apiError("The Agent Board API returned an invalid response.", response.status);
   }
-  if (!response.ok) {
-    throw apiError(payload?.error?.message || `Request failed (${response.status}).`);
-  }
+  if (!response.ok) throw apiError(payload?.error?.message || `Request failed (${response.status}).`, response.status);
   return payload;
 }
 
@@ -74,23 +74,47 @@ function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
-function formatEventType(value) {
-  return value ? value.replaceAll("_", " ") : "";
+function formatEventType(value) { return value ? value.replaceAll("_", " ") : ""; }
+function showBanner(error) { elements.statusMessage.textContent = error.message; elements.statusBanner.hidden = false; }
+function hideBanner() { elements.statusBanner.hidden = true; }
+function showLinkNotice(message) { elements.linkNoticeMessage.textContent = message; elements.linkNotice.hidden = false; }
+function clearLinkNotice() { elements.linkNotice.hidden = true; elements.linkNoticeMessage.textContent = ""; }
+
+function parseId(value) {
+  if (value === null) return { id: null, invalid: false };
+  if (!/^[1-9]\d*$/.test(value)) return { id: null, invalid: true };
+  const id = Number(value);
+  return { id: Number.isSafeInteger(id) ? id : null, invalid: !Number.isSafeInteger(id) };
 }
 
-function showBanner(error) {
-  elements.statusMessage.textContent = error.message;
-  elements.statusBanner.hidden = false;
+function readRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const project = parseId(params.get("project_id"));
+  const task = parseId(params.get("task_id"));
+  return { projectId: project.id, taskId: task.id, invalidProjectId: project.invalid, invalidTaskId: task.invalid };
 }
 
-function hideBanner() {
-  elements.statusBanner.hidden = true;
+function routePath(projectId, taskId) {
+  const params = new URLSearchParams();
+  if (projectId !== null) params.set("project_id", String(projectId));
+  if (taskId !== null) params.set("task_id", String(taskId));
+  return params.size ? `/?${params.toString()}` : "/";
+}
+
+function writeRoute(projectId, taskId, mode) {
+  const next = routePath(projectId, taskId);
+  if (next !== `${window.location.pathname}${window.location.search}`) window.history[`${mode}State`]({}, "", next);
+}
+
+function addText(parent, tagName, className, text) {
+  const element = document.createElement(tagName);
+  if (className) element.className = className;
+  element.textContent = text;
+  parent.append(element);
+  return element;
 }
 
 function renderProjects() {
@@ -105,22 +129,49 @@ function renderProjects() {
   elements.projectSelect.disabled = state.projects.length === 0;
 }
 
-function addText(parent, tagName, className, text) {
-  const element = document.createElement(tagName);
-  if (className) element.className = className;
-  element.textContent = text;
-  parent.append(element);
-  return element;
+function taskReference(task) {
+  return `Agent Board task #${task.id} (project #${task.project_id}): ${task.title}\n${window.location.origin}/?project_id=${task.project_id}&task_id=${task.id}`;
+}
+
+function fallbackCopy(text) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Copy command failed");
+}
+
+async function copyTaskReference(task, button) {
+  const originalText = button.textContent;
+  try {
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(taskReference(task)); } catch (_error) { fallbackCopy(taskReference(task)); }
+    } else {
+      fallbackCopy(taskReference(task));
+    }
+    button.textContent = "Copied";
+    elements.copyStatus.textContent = `Copied reference for task #${task.id}.`;
+  } catch (_error) {
+    button.textContent = "Copy failed";
+    elements.copyStatus.textContent = `Could not copy reference for task #${task.id}.`;
+  }
+  window.setTimeout(() => { if (button.isConnected) button.textContent = originalText; }, 1800);
 }
 
 function renderCard(task) {
+  const shell = document.createElement("article");
+  shell.className = "task-card-shell";
   const card = document.createElement("button");
   card.type = "button";
   card.className = "task-card";
   card.dataset.taskId = String(task.id);
-  card.setAttribute("aria-label", `View task ${task.id}: ${task.title}`);
-  card.addEventListener("click", () => openTask(task.id));
-
+  card.setAttribute("aria-label", `Open details for task ${task.id}: ${task.title}`);
+  card.addEventListener("click", () => openTask(task.id, { historyMode: "push" }));
   const top = document.createElement("div");
   top.className = "task-card-top";
   addText(top, "span", "task-id", `#${task.id}`);
@@ -136,7 +187,14 @@ function renderCard(task) {
   ownerValue.textContent = task.owner_session_id || "Unassigned";
   owner.append(ownerValue);
   card.append(owner);
-  return card;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "button button-secondary copy-button card-copy-button";
+  copy.textContent = "Copy reference";
+  copy.setAttribute("aria-label", `Copy reference for task ${task.id}: ${task.title}`);
+  copy.addEventListener("click", () => copyTaskReference(task, copy));
+  shell.append(card, copy);
+  return shell;
 }
 
 function renderBoard() {
@@ -147,11 +205,8 @@ function renderBoard() {
     const tasks = state.tasks.filter((task) => task.state === status);
     elements.counts[status].textContent = String(tasks.length);
     elements.lists[status].replaceChildren();
-    if (tasks.length === 0) {
-      addText(elements.lists[status], "p", "column-empty", "No tasks in this column.");
-    } else {
-      tasks.forEach((task) => elements.lists[status].append(renderCard(task)));
-    }
+    if (!tasks.length) addText(elements.lists[status], "p", "column-empty", "No tasks in this column.");
+    else tasks.forEach((task) => elements.lists[status].append(renderCard(task)));
   });
 }
 
@@ -162,26 +217,9 @@ function metadataRow(label, value) {
   return wrapper;
 }
 
-function renderDialog(task) {
-  elements.dialogTaskId.textContent = `Task #${task.id} · ${formatEventType(task.state)}`;
-  elements.dialogTitle.textContent = task.title;
-  elements.dialogDescription.textContent = task.description || "No description provided.";
-  elements.dialogMetadata.replaceChildren(
-    metadataRow("State", formatEventType(task.state)),
-    metadataRow("Owner session", task.owner_session_id || "Unassigned"),
-    metadataRow("Claimed", formatDate(task.claimed_at)),
-    metadataRow("Created", formatDate(task.created_at)),
-    metadataRow("Updated", formatDate(task.updated_at)),
-  );
-  renderEvents();
-}
-
 function renderEvents() {
   elements.eventList.replaceChildren();
-  if (state.events.length === 0) {
-    addText(elements.eventList, "li", "column-empty", "No history recorded.");
-    return;
-  }
+  if (!state.events.length) { addText(elements.eventList, "li", "column-empty", "No history recorded."); return; }
   state.events.forEach((event) => {
     const item = document.createElement("li");
     item.className = "event-item";
@@ -191,8 +229,7 @@ function renderEvents() {
     addText(top, "time", "event-time", formatDate(event.created_at));
     item.append(top);
     const transition = event.from_state || event.to_state
-      ? `${formatEventType(event.from_state) || "—"} → ${formatEventType(event.to_state) || "—"}`
-      : "";
+      ? `${formatEventType(event.from_state) || "—"} → ${formatEventType(event.to_state) || "—"}` : "";
     if (transition) addText(item, "p", "event-detail", transition);
     if (event.message) addText(item, "p", "event-detail", event.message);
     addText(item, "p", "event-session", `Session: ${event.session_id || "Unattributed"}`);
@@ -200,15 +237,36 @@ function renderEvents() {
   });
 }
 
-function closeDialog() {
+function renderDialog(task) {
+  elements.dialogTaskId.textContent = `Task #${task.id} · ${formatEventType(task.state)}`;
+  elements.dialogTitle.textContent = task.title;
+  elements.dialogDescription.textContent = task.description || "No description provided.";
+  elements.dialogCopy.setAttribute("aria-label", `Copy reference for task ${task.id}: ${task.title}`);
+  elements.dialogMetadata.replaceChildren(
+    metadataRow("Project", `#${task.project_id}`), metadataRow("State", formatEventType(task.state)),
+    metadataRow("Owner session", task.owner_session_id || "Unassigned"), metadataRow("Claimed", formatDate(task.claimed_at)),
+    metadataRow("Created", formatDate(task.created_at)), metadataRow("Updated", formatDate(task.updated_at)),
+  );
+  renderEvents();
+}
+
+function closeDialog({ historyMode = null } = {}) {
   state.openTaskId = null;
   state.events = [];
   if (elements.dialog.open) elements.dialog.close();
+  if (historyMode === "user") {
+    clearLinkNotice();
+    if (state.openedFromDirectLink) writeRoute(state.selectedProjectId, null, "replace");
+    else if (readRoute().taskId !== null) window.history.back();
+  }
+  state.openedFromDirectLink = false;
 }
 
-async function openTask(taskId) {
+async function openTask(taskId, { historyMode = null } = {}) {
   const task = state.tasks.find((candidate) => candidate.id === taskId);
   if (!task) return;
+  if (historyMode) { clearLinkNotice(); writeRoute(task.project_id, task.id, historyMode); }
+  state.openedFromDirectLink = false;
   state.openTaskId = taskId;
   state.events = [];
   renderDialog(task);
@@ -227,50 +285,71 @@ async function openTask(taskId) {
   }
 }
 
-function selectProject(projects) {
-  const stillExists = projects.some((project) => project.id === state.selectedProjectId);
-  return stillExists ? state.selectedProjectId : (projects[0]?.id ?? null);
+async function resolveRoute(projects) {
+  const route = readRoute();
+  const notices = [];
+  if (route.invalidProjectId) notices.push("The project ID in the link was invalid.");
+  if (route.invalidTaskId) notices.push("The task ID in the link was invalid.");
+  let linkedTask = null;
+  if (route.taskId !== null) {
+    try { linkedTask = await fetchJson(`${API_ROOT}/tasks/${route.taskId}`); }
+    catch (error) {
+      if (error.status !== 404) throw error;
+      notices.push(`Task #${route.taskId} is no longer available.`);
+    }
+  }
+  let projectId = linkedTask?.project_id ?? route.projectId;
+  if (linkedTask && route.projectId !== null && route.projectId !== linkedTask.project_id) {
+    notices.push(`Task #${linkedTask.id} belongs to project #${linkedTask.project_id}; the link was corrected.`);
+  }
+  if (projectId !== null && !projects.some((project) => project.id === projectId)) {
+    notices.push(`Project #${projectId} is no longer available.`);
+    projectId = null;
+    linkedTask = null;
+  }
+  if (projectId === null) projectId = projects[0]?.id ?? null;
+  return { projectId, linkedTask, notices };
 }
 
 async function refresh() {
-  if (state.refreshing) return;
+  if (state.refreshing) { state.refreshPending = true; return; }
   state.refreshing = true;
+  const routeAtStart = window.location.search;
   elements.refreshButton.disabled = true;
   elements.refreshButton.textContent = "Refreshing…";
   try {
     const projectPayload = await fetchJson(`${API_ROOT}/projects`);
     const projects = projectPayload.items || [];
-    const selectedProjectId = selectProject(projects);
+    const resolved = await resolveRoute(projects);
     let tasks = [];
-    if (selectedProjectId !== null) {
-      const taskPayload = await fetchJson(`${API_ROOT}/projects/${selectedProjectId}/tasks`);
-      tasks = taskPayload.items || [];
+    if (resolved.projectId !== null) tasks = (await fetchJson(`${API_ROOT}/projects/${resolved.projectId}/tasks`)).items || [];
+    let openTask = resolved.linkedTask;
+    if (openTask && !tasks.some((task) => task.id === openTask.id)) {
+      resolved.notices.push(`Task #${openTask.id} is no longer available.`);
+      openTask = null;
     }
-
-    let events = state.events;
-    if (state.openTaskId !== null) {
-      const openTaskStillExists = tasks.some((task) => task.id === state.openTaskId);
-      if (!openTaskStillExists) {
-        closeDialog();
-        events = [];
-      } else {
-        const eventPayload = await fetchJson(`${API_ROOT}/tasks/${state.openTaskId}/events`);
-        events = eventPayload.items || [];
-      }
-    }
-
+    let events = [];
+    if (openTask) events = (await fetchJson(`${API_ROOT}/tasks/${openTask.id}/events`)).items || [];
+    // A browser navigation may have happened while these requests were in flight.
+    // Leave the current URL/state untouched and let the queued refresh resolve it.
+    if (window.location.search !== routeAtStart) return;
     state.projects = projects;
-    state.selectedProjectId = selectedProjectId;
+    state.selectedProjectId = resolved.projectId;
     state.tasks = tasks;
+    state.openTaskId = openTask?.id ?? null;
     state.events = events;
+    state.openedFromDirectLink = Boolean(openTask && readRoute().taskId !== null);
     state.hasLoaded = true;
     state.lastUpdated = new Date();
     renderProjects();
     renderBoard();
-    if (state.openTaskId !== null) {
-      const openTask = tasks.find((task) => task.id === state.openTaskId);
-      if (openTask) renderDialog(openTask);
-    }
+    if (openTask) {
+      renderDialog(tasks.find((task) => task.id === openTask.id) || openTask);
+      elements.eventsStatus.textContent = "";
+      if (!elements.dialog.open) elements.dialog.showModal();
+    } else closeDialog();
+    writeRoute(state.selectedProjectId, state.openTaskId, "replace");
+    if (resolved.notices.length) showLinkNotice(resolved.notices.join(" "));
     elements.updatedAt.textContent = `Updated ${formatDate(state.lastUpdated.toISOString())}`;
     hideBanner();
   } catch (error) {
@@ -281,29 +360,28 @@ async function refresh() {
     state.refreshing = false;
     elements.refreshButton.disabled = false;
     elements.refreshButton.textContent = "Refresh";
+    if (state.refreshPending) { state.refreshPending = false; window.queueMicrotask(refresh); }
   }
 }
 
 elements.projectSelect.addEventListener("change", () => {
-  state.selectedProjectId = Number(elements.projectSelect.value);
+  const projectId = Number(elements.projectSelect.value);
+  clearLinkNotice();
   closeDialog();
+  writeRoute(projectId, null, "push");
   refresh();
 });
 elements.refreshButton.addEventListener("click", refresh);
 elements.retryButton.addEventListener("click", refresh);
-elements.dialogClose.addEventListener("click", closeDialog);
-elements.dialog.addEventListener("cancel", (event) => {
-  event.preventDefault();
-  closeDialog();
+elements.dialogCopy.addEventListener("click", () => {
+  const task = state.tasks.find((candidate) => candidate.id === state.openTaskId);
+  if (task) copyTaskReference(task, elements.dialogCopy);
 });
-elements.dialog.addEventListener("click", (event) => {
-  if (event.target === elements.dialog) closeDialog();
-});
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refresh();
-});
-setInterval(() => {
-  if (!document.hidden) refresh();
-}, REFRESH_INTERVAL_MS);
+elements.dialogClose.addEventListener("click", () => closeDialog({ historyMode: "user" }));
+elements.dialog.addEventListener("cancel", (event) => { event.preventDefault(); closeDialog({ historyMode: "user" }); });
+elements.dialog.addEventListener("click", (event) => { if (event.target === elements.dialog) closeDialog({ historyMode: "user" }); });
+window.addEventListener("popstate", () => { clearLinkNotice(); if (readRoute().taskId === null) closeDialog(); refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_INTERVAL_MS);
 
 refresh();

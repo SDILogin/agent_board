@@ -76,6 +76,13 @@ def goto_board(page: Page, ui_server):
     expect(page.locator("h1")).to_have_text("Agent Board")
 
 
+def expected_reference(ui_server, project, task):
+    return (
+        f"Agent Board task #{task['id']} (project #{project['id']}): {task['title']}\n"
+        f"{ui_server}/?project_id={project['id']}&task_id={task['id']}"
+    )
+
+
 def test_empty_database_shows_no_projects(page, ui_server):
     goto_board(page, ui_server)
     expect(page.locator("#empty-state")).to_be_visible()
@@ -114,6 +121,125 @@ def test_project_switch_replaces_board(page, api_request, ui_server):
     expect(page.locator("#todo-list")).not_to_contain_text("First task")
 
 
+def test_card_copy_uses_exact_reference_without_opening_dialog(page, api_request, ui_server):
+    project = create_project(api_request, "Copy")
+    task = create_task(api_request, project["id"], "Copy this task")
+    page.add_init_script(
+        """window.__copied = [];
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {writeText: text => { window.__copied.push(text); return Promise.resolve(); }}
+        });"""
+    )
+    goto_board(page, ui_server)
+    page.locator(".card-copy-button").click()
+    assert page.evaluate("window.__copied[0]") == expected_reference(ui_server, project, task)
+    expect(page.locator("#copy-status")).to_have_text(f"Copied reference for task #{task['id']}.")
+    expect(page.locator("#task-dialog")).to_be_hidden()
+
+
+def test_dialog_copy_uses_textarea_fallback_and_reports_success(page, api_request, ui_server):
+    project = create_project(api_request, "Fallback")
+    task = create_task(api_request, project["id"], "Fallback copy")
+    page.add_init_script(
+        """window.__fallbackCopy = null;
+        Object.defineProperty(navigator, "clipboard", {configurable: true, value: undefined});
+        document.execCommand = command => {
+          if (command !== "copy") return false;
+          window.__fallbackCopy = document.querySelector("textarea").value;
+          return true;
+        };"""
+    )
+    goto_board(page, ui_server)
+    page.locator(f'[data-task-id="{task["id"]}"]').click()
+    page.locator("#dialog-copy").click()
+    assert page.evaluate("window.__fallbackCopy") == expected_reference(ui_server, project, task)
+    expect(page.locator("#copy-status")).to_have_text(f"Copied reference for task #{task['id']}.")
+
+
+def test_full_deep_link_selects_project_and_opens_task(page, api_request, ui_server):
+    first = create_project(api_request, "First")
+    second = create_project(api_request, "Linked")
+    task = create_task(api_request, second["id"], "Linked task", "Deep-linked details")
+    page.goto(f"{ui_server}/?project_id={second['id']}&task_id={task['id']}")
+    expect(page.locator("#project-select")).to_have_value(str(second["id"]))
+    expect(page.locator("#task-dialog")).to_be_visible()
+    expect(page.locator("#dialog-title")).to_have_text("Linked task")
+    expect(page.locator("#dialog-description")).to_have_text("Deep-linked details")
+    assert first["id"] != second["id"]
+
+
+def test_task_only_link_resolves_project_and_becomes_canonical(page, api_request, ui_server):
+    create_project(api_request, "First")
+    project = create_project(api_request, "Resolved")
+    task = create_task(api_request, project["id"], "Resolve me")
+    page.goto(f"{ui_server}/?task_id={task['id']}")
+    expect(page.locator("#task-dialog")).to_be_visible()
+    expect(page.locator("#project-select")).to_have_value(str(project["id"]))
+    expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}&task_id={task['id']}")
+
+
+def test_mismatched_project_link_is_corrected_with_notice(page, api_request, ui_server):
+    wrong = create_project(api_request, "Wrong")
+    actual = create_project(api_request, "Actual")
+    task = create_task(api_request, actual["id"], "Correct project")
+    page.goto(f"{ui_server}/?project_id={wrong['id']}&task_id={task['id']}")
+    expect(page.locator("#project-select")).to_have_value(str(actual["id"]))
+    expect(page.locator("#task-dialog")).to_be_visible()
+    expect(page).to_have_url(f"{ui_server}/?project_id={actual['id']}&task_id={task['id']}")
+    expect(page.locator("#link-notice")).to_contain_text("belongs to project")
+
+
+def test_closing_direct_task_link_replaces_it_with_project_link(page, api_request, ui_server):
+    project = create_project(api_request, "Direct link")
+    task = create_task(api_request, project["id"], "Close me")
+    page.goto(f"{ui_server}/?project_id={project['id']}&task_id={task['id']}")
+    expect(page.locator("#task-dialog")).to_be_visible()
+    page.locator("#dialog-close").click()
+    expect(page.locator("#task-dialog")).to_be_hidden()
+    expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}")
+
+
+def test_invalid_and_missing_link_ids_are_removed_with_notice(page, api_request, ui_server):
+    project = create_project(api_request, "Canonical")
+    page.goto(f"{ui_server}/?project_id=invalid&task_id=-2")
+    expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}")
+    expect(page.locator("#link-notice")).to_contain_text("project ID")
+    expect(page.locator("#link-notice")).to_contain_text("task ID")
+    page.goto(f"{ui_server}/?project_id={project['id']}&task_id=999999")
+    expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}")
+    expect(page.locator("#link-notice")).to_contain_text("no longer available")
+
+
+def test_back_and_forward_restore_project_and_dialog_state(page, api_request, ui_server):
+    first = create_project(api_request, "First")
+    second = create_project(api_request, "Second")
+    create_task(api_request, first["id"], "First task")
+    task = create_task(api_request, second["id"], "Second task")
+    goto_board(page, ui_server)
+    page.select_option("#project-select", str(second["id"]))
+    expect(page.locator("#todo-list")).to_contain_text("Second task")
+    page.go_back()
+    expect(page.locator("#project-select")).to_have_value(str(first["id"]))
+    page.go_forward()
+    expect(page.locator("#project-select")).to_have_value(str(second["id"]))
+    page.locator(f'[data-task-id="{task["id"]}"]').click()
+    expect(page.locator("#task-dialog")).to_be_visible()
+    page.go_back()
+    expect(page.locator("#task-dialog")).to_be_hidden()
+    page.go_forward()
+    expect(page.locator("#task-dialog")).to_be_visible()
+
+
+def test_api_text_is_rendered_as_text(page, api_request, ui_server):
+    project = create_project(api_request, "Safe text")
+    task = create_task(api_request, project["id"], '<img src=x onerror="window.__unsafe=true">')
+    goto_board(page, ui_server)
+    expect(page.locator(f'[data-task-id="{task["id"]}"] h3')).to_contain_text("<img")
+    assert page.locator(".task-card img").count() == 0
+    assert page.evaluate("window.__unsafe") is None
+
+
 def test_task_dialog_shows_description_and_event_history(page, api_request, ui_server):
     project = create_project(api_request, "Frontend")
     task = create_task(api_request, project["id"], "Inspect details", "A full task description.")
@@ -145,13 +271,19 @@ def test_manual_refresh_and_polling_reflect_agent_changes(page, api_request, ui_
     project = create_project(api_request, "Updates")
     task = create_task(api_request, project["id"], "Agent-managed task")
     goto_board(page, ui_server)
+    initial_history_length = page.evaluate("history.length")
+    initial_url = page.url
     claim(api_request, task["id"], "agent-poll")
     page.locator("#refresh-button").click()
     expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task")
+    assert page.evaluate("history.length") == initial_history_length
+    assert page.url == initial_url
     request_json(api_request, "POST", f"/api/agent_board/tasks/{task['id']}/release", {"session_id": "agent-poll"})
     expect(page.locator("#todo-list")).to_contain_text("Agent-managed task", timeout=7000)
     claim(api_request, task["id"], "agent-poll")
     expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task", timeout=7000)
+    assert page.evaluate("history.length") == initial_history_length
+    assert page.url == initial_url
 
 
 def test_polling_discovers_new_project_and_task(page, api_request, ui_server):
@@ -174,6 +306,8 @@ def test_deleted_open_task_closes_dialog(page, api_request, ui_server):
     response = api_request.delete(f"/api/agent_board/tasks/{task['id']}", data=json.dumps({"confirm": True}), headers={"Content-Type": "application/json"})
     assert response.ok
     expect(page.locator("#task-dialog")).to_be_hidden(timeout=7000)
+    expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}")
+    expect(page.locator("#link-notice")).to_contain_text("no longer available")
 
 
 def test_deleted_selected_project_selects_next_project(page, api_request, ui_server):
@@ -190,6 +324,8 @@ def test_deleted_selected_project_selects_next_project(page, api_request, ui_ser
     assert response.ok
     expect(page.locator("#project-select")).to_have_value(str(second["id"]), timeout=7000)
     expect(page.locator("#todo-list")).to_contain_text("Second task")
+    expect(page).to_have_url(f"{ui_server}/?project_id={second['id']}")
+    expect(page.locator("#link-notice")).to_contain_text("no longer available")
 
 
 def test_failed_refresh_keeps_board_and_retry_recovers(page, api_request, ui_server):
