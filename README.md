@@ -14,9 +14,9 @@ From the project directory:
 
 The script starts Agent Board and installs the shared `agent-board` skill for detected Codex, Claude Code, or Gemini CLI installations.
 
-![Agent Board screenshot](docs/images/agent-board.png)
-
 Open the board at <http://localhost:8080/>.
+
+![Agent Board screenshot](docs/images/agent-board.png)
 
 ## Test
 
