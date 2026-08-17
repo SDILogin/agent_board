@@ -452,16 +452,33 @@ def test_polling_discovers_new_project_and_task(page, api_request, ui_server):
 
 def test_unchanged_poll_keeps_page_position_and_existing_dom(page, api_request, ui_server):
     project = create_project(api_request, "Stable polling")
+    create_project(api_request, "Stable toolbar")
     for index in range(10):
         task = create_task(api_request, project["id"], f"Completed task {index}")
         claim(api_request, task["id"], "polling-agent")
         complete(api_request, task["id"], "polling-agent")
 
+    page.add_init_script(
+        """window.__delayProjectRefresh = false;
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (...args) => {
+          const response = originalFetch(...args);
+          if (!window.__delayProjectRefresh || !String(args[0]).endsWith('/api/agent_board/projects')) {
+            return response;
+          }
+          return new Promise((resolve, reject) => {
+            window.setTimeout(() => response.then(resolve, reject), 700);
+          });
+        };"""
+    )
     page.set_viewport_size({"width": 1000, "height": 600})
     goto_board(page, ui_server)
     expect(page.locator("#done-list [data-task-id]")).to_have_count(10)
+    selected_tab = page.locator('#project-tabs [aria-selected="true"]')
+    initial_tab_x = selected_tab.bounding_box()["x"]
     page.evaluate(
         """() => {
+          window.__delayProjectRefresh = true;
           document.querySelector('#project-tabs [role=tab]').dataset.pollSentinel = 'stable';
           document.querySelector('#done-list [data-task-id]').dataset.pollSentinel = 'stable';
           document.documentElement.style.scrollBehavior = 'auto';
@@ -473,9 +490,14 @@ def test_unchanged_poll_keeps_page_position_and_existing_dom(page, api_request, 
     initial_scroll_y = page.evaluate("window.scrollY")
     assert initial_scroll_y > 0
 
-    page.wait_for_timeout(5500)
+    expect(page.locator("#refresh-button")).to_have_text("Refreshing…", timeout=7000)
+    refreshing_tab_x = selected_tab.bounding_box()["x"]
+    expect(page.locator("#refresh-button")).to_have_text("Refresh", timeout=3000)
+    refreshed_tab_x = selected_tab.bounding_box()["x"]
 
     assert page.evaluate("window.scrollY") == initial_scroll_y
+    assert refreshing_tab_x == pytest.approx(initial_tab_x, abs=0.5)
+    assert refreshed_tab_x == pytest.approx(initial_tab_x, abs=0.5)
     expect(page.locator('#project-tabs [data-poll-sentinel="stable"]')).to_have_count(1)
     expect(page.locator('#done-list [data-poll-sentinel="stable"]')).to_have_count(1)
 

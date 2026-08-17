@@ -54,6 +54,8 @@ h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -.025em; }
 .project-tabs { display: flex; flex-wrap: nowrap; max-width: min(52vw, 760px); min-width: 0; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
 .project-chip { flex: 0 0 auto; padding: 8px 11px; border: 1px solid #71819a; border-radius: 999px; color: #dce6f5; background: transparent; font-size: .8rem; font-weight: 700; white-space: nowrap; }
 .project-chip[aria-selected="true"], .project-chip.active { border-color: #a9c6ff; color: var(--ab-navy); background: #a9c6ff; }
+/* Preserve the toolbar layout when the async label changes to "Refreshing…". */
+#refresh-button { flex: 0 0 7rem; inline-size: 7rem; white-space: nowrap; }
 .updated-at { margin: 0; color: #9fb0c9; font-size: .77rem; white-space: nowrap; }
 
 .page-shell { width: min(1480px, 100%); margin: 0 auto; padding: 28px clamp(14px, 4vw, 56px) 56px; }
