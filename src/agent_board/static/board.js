@@ -4,7 +4,8 @@ const REFRESH_INTERVAL_MS = 5000;
 const elements = {
   board: document.querySelector("#board"),
   emptyState: document.querySelector("#empty-state"),
-  projectSelect: document.querySelector("#project-select"),
+  projectNavigation: document.querySelector("#project-navigation"),
+  projectTabs: document.querySelector("#project-tabs"),
   refreshButton: document.querySelector("#refresh-button"),
   retryButton: document.querySelector("#retry-button"),
   statusBanner: document.querySelector("#status-banner"),
@@ -83,6 +84,10 @@ function hideBanner() { elements.statusBanner.hidden = true; }
 function showLinkNotice(message) { elements.linkNoticeMessage.textContent = message; elements.linkNotice.hidden = false; }
 function clearLinkNotice() { elements.linkNotice.hidden = true; elements.linkNoticeMessage.textContent = ""; }
 
+function sortProjects(projects) {
+  return [...projects].sort((left, right) => left.id - right.id);
+}
+
 function parseId(value) {
   if (value === null) return { id: null, invalid: false };
   if (!/^[1-9]\d*$/.test(value)) return { id: null, invalid: true };
@@ -118,15 +123,30 @@ function addText(parent, tagName, className, text) {
 }
 
 function renderProjects() {
-  elements.projectSelect.replaceChildren();
+  elements.projectTabs.replaceChildren();
+  elements.projectNavigation.hidden = state.projects.length === 0;
   state.projects.forEach((project) => {
-    const option = document.createElement("option");
-    option.value = String(project.id);
-    option.textContent = `${project.name} (#${project.id})`;
-    option.selected = project.id === state.selectedProjectId;
-    elements.projectSelect.append(option);
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "project-chip";
+    tab.id = `project-tab-${project.id}`;
+    tab.dataset.projectId = String(project.id);
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", "board");
+    tab.setAttribute("aria-label", `${project.name} · #${project.id}`);
+    tab.setAttribute("aria-selected", String(project.id === state.selectedProjectId));
+    tab.tabIndex = project.id === state.selectedProjectId ? 0 : -1;
+    tab.title = `${project.name} · #${project.id}`;
+    tab.textContent = `${project.name} · #${project.id}`;
+    elements.projectTabs.append(tab);
   });
-  elements.projectSelect.disabled = state.projects.length === 0;
+  const selectedTab = elements.projectTabs.querySelector('[aria-selected="true"]');
+  if (selectedTab) {
+    elements.board.setAttribute("aria-labelledby", selectedTab.id);
+    window.requestAnimationFrame(() => selectedTab.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  } else {
+    elements.board.removeAttribute("aria-labelledby");
+  }
 }
 
 function taskReference(task) {
@@ -319,7 +339,7 @@ async function refresh() {
   elements.refreshButton.textContent = "Refreshing…";
   try {
     const projectPayload = await fetchJson(`${API_ROOT}/projects`);
-    const projects = projectPayload.items || [];
+    const projects = sortProjects(projectPayload.items || []);
     const resolved = await resolveRoute(projects);
     let tasks = [];
     if (resolved.projectId !== null) tasks = (await fetchJson(`${API_ROOT}/projects/${resolved.projectId}/tasks`)).items || [];
@@ -364,12 +384,39 @@ async function refresh() {
   }
 }
 
-elements.projectSelect.addEventListener("change", () => {
-  const projectId = Number(elements.projectSelect.value);
+function selectProject(projectId, { focus = true } = {}) {
+  if (!state.projects.some((project) => project.id === projectId)) return;
+  state.selectedProjectId = projectId;
   clearLinkNotice();
   closeDialog();
   writeRoute(projectId, null, "push");
+  renderProjects();
+  if (focus) focusProject(projectId);
   refresh();
+}
+
+function focusProject(projectId) {
+  const tab = elements.projectTabs.querySelector(`[data-project-id="${projectId}"]`);
+  if (tab) tab.focus();
+}
+
+elements.projectTabs.addEventListener("click", (event) => {
+  const tab = event.target.closest("[role=tab]");
+  if (tab) selectProject(Number(tab.dataset.projectId));
+});
+elements.projectTabs.addEventListener("keydown", (event) => {
+  const tabs = [...elements.projectTabs.querySelectorAll("[role=tab]")];
+  const currentIndex = tabs.indexOf(event.target);
+  if (currentIndex < 0 || !tabs.length) return;
+  let nextIndex = null;
+  if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+  if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+  if (event.key === "Home") nextIndex = 0;
+  if (event.key === "End") nextIndex = tabs.length - 1;
+  if (nextIndex === null) return;
+  event.preventDefault();
+  const nextProjectId = Number(tabs[nextIndex].dataset.projectId);
+  selectProject(nextProjectId);
 });
 elements.refreshButton.addEventListener("click", refresh);
 elements.retryButton.addEventListener("click", refresh);

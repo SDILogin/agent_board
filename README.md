@@ -16,7 +16,7 @@ Setup verifies Docker and Docker Compose, starts Agent Board, and installs the s
 
 The SQLite database is initialized automatically and stored in a persistent Docker volume. Container restarts do not create projects or tasks.
 
-Open the read-only board at <http://localhost:8080/>. It refreshes automatically while the page is visible; agents continue to manage projects and tasks through the API. Project and task selections are reflected in the URL for direct links, and each task card or detail dialog can copy an agent-ready task reference.
+Open the read-only board at <http://localhost:8080/>. It refreshes automatically while the page is visible; agents continue to manage projects and tasks through the API. All available projects are shown as ID-ordered chips in an accessible tab list; use the arrow keys, Home, or End to move between them. Project and task selections are reflected in the URL for direct links, and each task card or detail dialog can copy an agent-ready task reference.
 
 Task references use this format:
 

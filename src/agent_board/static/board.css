@@ -23,9 +23,9 @@ body {
   background: var(--canvas);
 }
 
-button, select { font: inherit; }
+button { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, select:focus-visible, .task-card:focus-visible {
+button:focus-visible, .task-card:focus-visible {
   outline: 3px solid #7aa7ff;
   outline-offset: 2px;
 }
@@ -66,15 +66,33 @@ button:focus-visible, select:focus-visible, .task-card:focus-visible {
 h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -0.025em; }
 
-.toolbar { gap: 10px; }
-.toolbar label { color: #c7d3e6; font-size: 0.85rem; font-weight: 650; }
-select {
-  min-width: 190px;
-  padding: 9px 32px 9px 11px;
-  border: 1px solid #45536a;
-  border-radius: 8px;
-  color: #f5f8ff;
-  background: #1c2940;
+.toolbar { gap: 14px; min-width: 0; }
+.project-navigation { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.project-navigation-label { color: #c7d3e6; font-size: 0.85rem; font-weight: 650; }
+.project-tabs {
+  display: flex;
+  max-width: min(52vw, 760px);
+  min-width: 0;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.project-chip {
+  flex: 0 0 auto;
+  padding: 8px 11px;
+  border: 1px solid #71819a;
+  border-radius: 999px;
+  color: #dce6f5;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.project-chip[aria-selected="true"] {
+  border-color: #a9c6ff;
+  color: var(--navy);
+  background: #a9c6ff;
 }
 .updated-at { margin: 0; color: #9fb0c9; font-size: 0.77rem; white-space: nowrap; }
 
@@ -232,7 +250,8 @@ dialog::backdrop { background: rgb(8 18 32 / 62%); }
   .app-header { grid-template-columns: 1fr; gap: 15px; }
   .updated-at { position: absolute; top: 24px; right: 18px; }
   .toolbar { flex-wrap: wrap; }
-  .toolbar select { flex: 1; }
+  .project-navigation { flex: 1 1 100%; }
+  .project-tabs { max-width: none; flex: 1; }
 }
 @media (max-width: 620px) {
   .page-shell { padding-top: 18px; }

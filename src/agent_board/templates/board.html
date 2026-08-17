@@ -17,10 +17,10 @@
         </div>
       </div>
       <div class="toolbar" aria-label="Board controls">
-        <label for="project-select">Project</label>
-        <select id="project-select" disabled>
-          <option>Loading projects…</option>
-        </select>
+        <nav id="project-navigation" class="project-navigation" aria-label="Projects">
+          <span class="project-navigation-label">Projects</span>
+          <div id="project-tabs" class="project-tabs" role="tablist" aria-label="Projects"></div>
+        </nav>
         <button id="refresh-button" class="button button-secondary" type="button">
           Refresh
         </button>
@@ -48,7 +48,7 @@
         <p>Create a project through the Agent Board API, then refresh this page.</p>
       </section>
 
-      <section id="board" class="board" aria-label="Project task board" hidden>
+      <section id="board" class="board" role="tabpanel" aria-label="Project task board" hidden>
         <div class="column column-todo" data-state="todo">
           <div class="column-heading">
             <div>

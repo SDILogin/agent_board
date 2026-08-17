@@ -100,8 +100,8 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     complete(api_request, done["id"], "agent-done")
 
     goto_board(page, ui_server)
-    expect(page.locator("#project-select option")).to_have_count(2)
-    expect(page.locator("#project-select")).to_have_value(str(frontend["id"]))
+    expect(page.locator("#project-tabs [role=tab]")).to_have_count(2)
+    expect(page.locator(f'[role="tab"][data-project-id="{frontend["id"]}"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#todo-list [data-task-id]")).to_have_attribute("data-task-id", str(todo["id"]))
     expect(page.locator("#in-progress-list [data-task-id]")).to_have_attribute("data-task-id", str(active["id"]))
     expect(page.locator("#done-list [data-task-id]")).to_have_attribute("data-task-id", str(done["id"]))
@@ -110,15 +110,55 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     expect(page.locator("#todo-list .task-owner")).to_contain_text("Unassigned")
 
 
+def test_project_tabs_are_id_ordered_and_expose_selected_state(page, api_request, ui_server):
+    first = create_project(api_request, "Agent Board")
+    second = create_project(api_request, "Frontend")
+    third = create_project(api_request, "Backend")
+
+    goto_board(page, ui_server)
+    tabs = page.locator("#project-tabs [role=tab]")
+    expect(tabs).to_have_text(
+        [f"Agent Board · #{first['id']}", f"Frontend · #{second['id']}", f"Backend · #{third['id']}"]
+    )
+    expect(tabs.nth(0)).to_have_attribute("aria-selected", "true")
+    expect(tabs.nth(0)).to_have_attribute("tabindex", "0")
+    expect(tabs.nth(1)).to_have_attribute("aria-selected", "false")
+    expect(tabs.nth(1)).to_have_attribute("tabindex", "-1")
+    expect(tabs.nth(0)).to_have_attribute("aria-label", f"Agent Board · #{first['id']}")
+
+
+def test_project_tabs_support_arrow_home_and_end_navigation(page, api_request, ui_server):
+    first = create_project(api_request, "First")
+    second = create_project(api_request, "Second")
+    third = create_project(api_request, "Third")
+    goto_board(page, ui_server)
+
+    first_tab = page.locator(f'[role="tab"][data-project-id="{first["id"]}"]')
+    second_tab = page.locator(f'[role="tab"][data-project-id="{second["id"]}"]')
+    third_tab = page.locator(f'[role="tab"][data-project-id="{third["id"]}"]')
+    first_tab.focus()
+    first_tab.press("ArrowRight")
+    expect(second_tab).to_be_focused()
+    expect(second_tab).to_have_attribute("aria-selected", "true")
+    second_tab.press("End")
+    expect(third_tab).to_be_focused()
+    expect(third_tab).to_have_attribute("aria-selected", "true")
+    third_tab.press("Home")
+    expect(first_tab).to_be_focused()
+    expect(first_tab).to_have_attribute("aria-selected", "true")
+    expect(page).to_have_url(f"{ui_server}/?project_id={first['id']}")
+
+
 def test_project_switch_replaces_board(page, api_request, ui_server):
     first = create_project(api_request, "First")
     second = create_project(api_request, "Second")
     create_task(api_request, first["id"], "First task")
     create_task(api_request, second["id"], "Second task")
     goto_board(page, ui_server)
-    page.select_option("#project-select", str(second["id"]))
+    page.locator(f'[role="tab"][data-project-id="{second["id"]}"]').click()
     expect(page.locator("#todo-list")).to_contain_text("Second task")
     expect(page.locator("#todo-list")).not_to_contain_text("First task")
+    expect(page).to_have_url(f"{ui_server}/?project_id={second['id']}")
 
 
 def test_card_copy_uses_exact_reference_without_opening_dialog(page, api_request, ui_server):
@@ -162,7 +202,7 @@ def test_full_deep_link_selects_project_and_opens_task(page, api_request, ui_ser
     second = create_project(api_request, "Linked")
     task = create_task(api_request, second["id"], "Linked task", "Deep-linked details")
     page.goto(f"{ui_server}/?project_id={second['id']}&task_id={task['id']}")
-    expect(page.locator("#project-select")).to_have_value(str(second["id"]))
+    expect(page.locator(f'[role="tab"][data-project-id="{second["id"]}"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#task-dialog")).to_be_visible()
     expect(page.locator("#dialog-title")).to_have_text("Linked task")
     expect(page.locator("#dialog-description")).to_have_text("Deep-linked details")
@@ -175,7 +215,7 @@ def test_task_only_link_resolves_project_and_becomes_canonical(page, api_request
     task = create_task(api_request, project["id"], "Resolve me")
     page.goto(f"{ui_server}/?task_id={task['id']}")
     expect(page.locator("#task-dialog")).to_be_visible()
-    expect(page.locator("#project-select")).to_have_value(str(project["id"]))
+    expect(page.locator(f'[role="tab"][data-project-id="{project["id"]}"]')).to_have_attribute("aria-selected", "true")
     expect(page).to_have_url(f"{ui_server}/?project_id={project['id']}&task_id={task['id']}")
 
 
@@ -184,7 +224,7 @@ def test_mismatched_project_link_is_corrected_with_notice(page, api_request, ui_
     actual = create_project(api_request, "Actual")
     task = create_task(api_request, actual["id"], "Correct project")
     page.goto(f"{ui_server}/?project_id={wrong['id']}&task_id={task['id']}")
-    expect(page.locator("#project-select")).to_have_value(str(actual["id"]))
+    expect(page.locator(f'[role="tab"][data-project-id="{actual["id"]}"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#task-dialog")).to_be_visible()
     expect(page).to_have_url(f"{ui_server}/?project_id={actual['id']}&task_id={task['id']}")
     expect(page.locator("#link-notice")).to_contain_text("belongs to project")
@@ -217,12 +257,12 @@ def test_back_and_forward_restore_project_and_dialog_state(page, api_request, ui
     create_task(api_request, first["id"], "First task")
     task = create_task(api_request, second["id"], "Second task")
     goto_board(page, ui_server)
-    page.select_option("#project-select", str(second["id"]))
+    page.locator(f'[role="tab"][data-project-id="{second["id"]}"]').click()
     expect(page.locator("#todo-list")).to_contain_text("Second task")
     page.go_back()
-    expect(page.locator("#project-select")).to_have_value(str(first["id"]))
+    expect(page.locator(f'[role="tab"][data-project-id="{first["id"]}"]')).to_have_attribute("aria-selected", "true")
     page.go_forward()
-    expect(page.locator("#project-select")).to_have_value(str(second["id"]))
+    expect(page.locator(f'[role="tab"][data-project-id="{second["id"]}"]')).to_have_attribute("aria-selected", "true")
     page.locator(f'[data-task-id="{task["id"]}"]').click()
     expect(page.locator("#task-dialog")).to_be_visible()
     page.go_back()
@@ -291,8 +331,9 @@ def test_polling_discovers_new_project_and_task(page, api_request, ui_server):
     goto_board(page, ui_server)
     second = create_project(api_request, "Discovered")
     create_task(api_request, second["id"], "Discovered task")
-    expect(page.locator("#project-select option")).to_have_count(2, timeout=7000)
-    page.select_option("#project-select", str(second["id"]))
+    expect(page.locator("#project-tabs [role=tab]")).to_have_count(2, timeout=7000)
+    expect(page.locator(f'[role="tab"][data-project-id="{first["id"]}"]')).to_have_attribute("aria-selected", "true")
+    page.locator(f'[role="tab"][data-project-id="{second["id"]}"]').click()
     expect(page.locator("#todo-list")).to_contain_text("Discovered task")
     assert first["id"] != second["id"]
 
@@ -322,7 +363,7 @@ def test_deleted_selected_project_selects_next_project(page, api_request, ui_ser
         headers={"Content-Type": "application/json"},
     )
     assert response.ok
-    expect(page.locator("#project-select")).to_have_value(str(second["id"]), timeout=7000)
+    expect(page.locator(f'[role="tab"][data-project-id="{second["id"]}"]')).to_have_attribute("aria-selected", "true", timeout=7000)
     expect(page.locator("#todo-list")).to_contain_text("Second task")
     expect(page).to_have_url(f"{ui_server}/?project_id={second['id']}")
     expect(page.locator("#link-notice")).to_contain_text("no longer available")
@@ -352,10 +393,13 @@ def test_failed_refresh_keeps_board_and_retry_recovers(page, api_request, ui_ser
 
 def test_browser_only_uses_get_requests(page, api_request, ui_server):
     project = create_project(api_request, "Read only")
+    second = create_project(api_request, "Another project")
     create_task(api_request, project["id"], "Inspect only")
     methods = []
     page.on("request", lambda request: methods.append(request.method) if "/api/agent_board/" in request.url else None)
     goto_board(page, ui_server)
+    page.locator(f'[role="tab"][data-project-id="{second["id"]}"]').click()
+    page.locator(f'[role="tab"][data-project-id="{project["id"]}"]').click()
     page.locator(f'[data-task-id="{1}"]').click()
     page.locator("#dialog-close").click()
     assert methods
@@ -371,3 +415,14 @@ def test_narrow_view_keeps_board_scrollable_and_dialog_usable(page, api_request,
     assert board.evaluate("element => element.scrollWidth > element.clientWidth")
     page.locator(f'[data-task-id="{task["id"]}"]').click()
     expect(page.locator("#task-dialog")).to_be_visible()
+
+
+def test_narrow_view_keeps_all_project_tabs_reachable(page, api_request, ui_server):
+    projects = [create_project(api_request, f"Project with a long name {index}") for index in range(3)]
+    page.set_viewport_size({"width": 390, "height": 844})
+    goto_board(page, ui_server)
+    tabs = page.locator("#project-tabs [role=tab]")
+    assert page.locator("#project-tabs").evaluate("element => element.scrollWidth > element.clientWidth")
+    expect(tabs).to_have_count(3)
+    tabs.nth(2).click()
+    expect(page).to_have_url(f"{ui_server}/?project_id={projects[2]['id']}")
