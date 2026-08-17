@@ -46,6 +46,8 @@ const state = {
   hasLoaded: false,
   lastUpdated: null,
   openedFromDirectLink: false,
+  projectsRenderKey: null,
+  boardRenderKey: null,
 };
 
 let taskModal = null;
@@ -131,9 +133,30 @@ function addText(parent, tagName, className, text) {
   return element;
 }
 
+function projectsRenderKey() {
+  return JSON.stringify([
+    state.selectedProjectId,
+    state.projects.map((project) => [project.id, project.name]),
+  ]);
+}
+
+function revealProjectTabHorizontally(tab) {
+  const containerRect = elements.projectTabs.getBoundingClientRect();
+  const tabRect = tab.getBoundingClientRect();
+  if (tabRect.left < containerRect.left) {
+    elements.projectTabs.scrollLeft -= containerRect.left - tabRect.left;
+  } else if (tabRect.right > containerRect.right) {
+    elements.projectTabs.scrollLeft += tabRect.right - containerRect.right;
+  }
+}
+
 function renderProjects() {
-  elements.projectTabs.replaceChildren();
+  const renderKey = projectsRenderKey();
   elements.projectNavigation.hidden = state.projects.length === 0;
+  if (renderKey === state.projectsRenderKey) return;
+
+  const previousScrollLeft = elements.projectTabs.scrollLeft;
+  elements.projectTabs.replaceChildren();
   state.projects.forEach((project) => {
     const tab = document.createElement("button");
     tab.type = "button";
@@ -150,10 +173,14 @@ function renderProjects() {
     tab.textContent = `${project.name} · #${project.id}`;
     elements.projectTabs.append(tab);
   });
+  state.projectsRenderKey = renderKey;
   const selectedTab = elements.projectTabs.querySelector('[aria-selected="true"]');
   if (selectedTab) {
     elements.board.setAttribute("aria-labelledby", selectedTab.id);
-    window.requestAnimationFrame(() => selectedTab.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    window.requestAnimationFrame(() => {
+      elements.projectTabs.scrollLeft = previousScrollLeft;
+      revealProjectTabHorizontally(selectedTab);
+    });
   } else {
     elements.board.removeAttribute("aria-labelledby");
   }
@@ -227,10 +254,28 @@ function renderCard(task) {
   return shell;
 }
 
+function boardRenderKey() {
+  return JSON.stringify([
+    state.hasLoaded,
+    state.selectedProjectId,
+    state.tasks.map((task) => [
+      task.id,
+      task.project_id,
+      task.title,
+      task.description,
+      task.state,
+      task.owner_session_id,
+    ]),
+  ]);
+}
+
 function renderBoard() {
   const hasProject = state.selectedProjectId !== null;
   elements.board.hidden = !hasProject;
   elements.emptyState.hidden = hasProject || !state.hasLoaded;
+  const renderKey = boardRenderKey();
+  if (renderKey === state.boardRenderKey) return;
+
   ["todo", "in_progress", "done"].forEach((status) => {
     const tasks = state.tasks.filter((task) => task.state === status);
     elements.counts[status].textContent = String(tasks.length);
@@ -238,6 +283,7 @@ function renderBoard() {
     if (!tasks.length) addText(elements.lists[status], "p", "column-empty", "No tasks in this column.");
     else tasks.forEach((task) => elements.lists[status].append(renderCard(task)));
   });
+  state.boardRenderKey = renderKey;
 }
 
 function metadataRow(label, value) {
@@ -457,7 +503,7 @@ function selectProject(projectId, { focus = true } = {}) {
 
 function focusProject(projectId) {
   const tab = elements.projectTabs.querySelector(`[data-project-id="${projectId}"]`);
-  if (tab) tab.focus();
+  if (tab) tab.focus({ preventScroll: true });
 }
 
 elements.projectTabs.addEventListener("click", (event) => {

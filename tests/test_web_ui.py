@@ -136,6 +136,42 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     expect(page.locator("#todo-list .task-owner")).to_contain_text("Unassigned")
 
 
+def test_columns_are_neutral_and_only_status_labels_use_state_colors(
+    page, api_request, ui_server
+):
+    project = create_project(api_request, "Visual semantics")
+    create_task(api_request, project["id"], "Todo task")
+    active = create_task(api_request, project["id"], "Active task")
+    done = create_task(api_request, project["id"], "Done task")
+    claim(api_request, active["id"], "visual-agent")
+    claim(api_request, done["id"], "visual-agent")
+    complete(api_request, done["id"], "visual-agent")
+
+    goto_board(page, ui_server)
+    expect(page.locator(".task-state")).to_have_count(3)
+    styles = page.evaluate(
+        """() => ({
+          columnBackgrounds: [...document.querySelectorAll('.column')]
+            .map(element => getComputedStyle(element).backgroundColor),
+          columnBorders: [...document.querySelectorAll('.column')]
+            .map(element => getComputedStyle(element).borderTopColor),
+          countBackgrounds: [...document.querySelectorAll('.count-badge')]
+            .map(element => getComputedStyle(element).backgroundColor),
+          headingColors: [...document.querySelectorAll('.column h2')]
+            .map(element => getComputedStyle(element).color),
+          taskStateBackgrounds: [...document.querySelectorAll('.task-state')]
+            .map(element => getComputedStyle(element).backgroundColor),
+        })"""
+    )
+    assert len(set(styles["columnBackgrounds"])) == 1
+    assert len(set(styles["columnBorders"])) == 1
+    assert len(set(styles["countBackgrounds"])) == 1
+    assert len(set(styles["headingColors"])) == 3
+    assert len(set(styles["taskStateBackgrounds"])) == 3
+    expect(page.locator(".brand-mark")).to_have_count(0)
+    expect(page.locator(".brand-accent")).to_be_visible()
+
+
 def test_project_tabs_are_id_ordered_and_expose_selected_state(page, api_request, ui_server):
     first = create_project(api_request, "Agent Board")
     second = create_project(api_request, "Frontend")
@@ -377,6 +413,36 @@ def test_polling_discovers_new_project_and_task(page, api_request, ui_server):
     assert first["id"] != second["id"]
 
 
+def test_unchanged_poll_keeps_page_position_and_existing_dom(page, api_request, ui_server):
+    project = create_project(api_request, "Stable polling")
+    for index in range(10):
+        task = create_task(api_request, project["id"], f"Completed task {index}")
+        claim(api_request, task["id"], "polling-agent")
+        complete(api_request, task["id"], "polling-agent")
+
+    page.set_viewport_size({"width": 1000, "height": 600})
+    goto_board(page, ui_server)
+    expect(page.locator("#done-list [data-task-id]")).to_have_count(10)
+    page.evaluate(
+        """() => {
+          document.querySelector('#project-tabs [role=tab]').dataset.pollSentinel = 'stable';
+          document.querySelector('#done-list [data-task-id]').dataset.pollSentinel = 'stable';
+          document.documentElement.style.scrollBehavior = 'auto';
+          document.body.style.minHeight = '3000px';
+          window.scrollTo(0, document.body.scrollHeight);
+        }"""
+    )
+    page.wait_for_timeout(100)
+    initial_scroll_y = page.evaluate("window.scrollY")
+    assert initial_scroll_y > 0
+
+    page.wait_for_timeout(5500)
+
+    assert page.evaluate("window.scrollY") == initial_scroll_y
+    expect(page.locator('#project-tabs [data-poll-sentinel="stable"]')).to_have_count(1)
+    expect(page.locator('#done-list [data-poll-sentinel="stable"]')).to_have_count(1)
+
+
 def test_deleted_open_task_closes_dialog(page, api_request, ui_server):
     project = create_project(api_request, "Cleanup")
     task = create_task(api_request, project["id"], "Temporary task")
@@ -452,6 +518,16 @@ def test_narrow_view_keeps_board_scrollable_and_dialog_usable(page, api_request,
     goto_board(page, ui_server)
     board = page.locator("#board")
     assert board.evaluate("element => element.scrollWidth > element.clientWidth")
+    assert not page.evaluate(
+        """() => {
+          const brand = document.querySelector('.brand-lockup').getBoundingClientRect();
+          const updated = document.querySelector('#updated-at').getBoundingClientRect();
+          return !(
+            brand.right <= updated.left || updated.right <= brand.left ||
+            brand.bottom <= updated.top || updated.bottom <= brand.top
+          );
+        }"""
+    )
     page.locator(f'[data-task-id="{task["id"]}"]').click()
     expect(page.locator("#task-dialog")).to_be_visible()
 

@@ -19,7 +19,7 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 | Token group | Tokens | Use |
 | --- | --- | --- |
 | Color | `--ab-ink`, `--ab-muted`, `--ab-line`, `--ab-surface`, `--ab-canvas`, `--ab-navy`, `--ab-blue` | Text, borders, surfaces, page canvas, header, and links/focus |
-| State | `--ab-todo`, `--ab-active`, `--ab-done` | Column accents, counts, and task state labels |
+| State | `--ab-todo`, `--ab-active`, `--ab-done` | TODO, in-progress, and done status labels only |
 | Typography | `--ab-font-family`, `--ab-font-size`, `--ab-line-height` | System-only type stack and base rhythm |
 | Spacing | `--ab-space-1` through `--ab-space-5` | Reusable quarter-rem spacing scale |
 | Shape | `--ab-radius-sm`, `--ab-radius-md`, `--ab-radius-lg` | Control, card, and modal rounding |
@@ -32,7 +32,7 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 | Project selector | `nav nav-pills` / `nav-link` visual language | URL selection, ordered projects, roving tab focus, polling, and horizontal scrolling |
 | Task and empty states | `card`, `card-body` | Kanban placement and task-card composition |
 | Refresh, retry, copy, and close | `btn`, `btn-outline-*`, `btn-close` | Copy feedback and route-aware close behavior |
-| State counts | `badge` | TODO, in-progress, and done colors |
+| State counts | `badge` | Neutral count presentation shared by every column |
 | Load and link messages | `alert alert-warning` / `alert-info` | Existing live-region text and visibility |
 | Task details | `modal`, `modal-dialog-centered`, `modal-dialog-scrollable` | Deep links, history, event loading, deletion handling, and focus restoration |
 | Event history | `list-group` / `list-group-item` visual language | Event rendering and safe text insertion |
@@ -43,4 +43,6 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 - Focus indicators are visible and use a high-contrast three-pixel outline. Project tabs use roving `tabindex` with Arrow, Home, and End support; the Bootstrap tab plugin is intentionally not used because project tabs own data fetching and URL state.
 - The task detail uses Bootstrap modal semantics (`aria-modal`, labelled title, Escape/backdrop close, and focus return). Route/history behavior remains the responsibility of `board.js`; the vendor bundle supplies only the modal primitive.
 - The board is a three-column CSS grid on wide screens. At narrow widths it becomes a horizontally scrollable snap row, and the project pills remain horizontally scrollable without changing their accessible tab semantics.
-- `board.js` owns API requests, DOM rendering, safe `textContent` insertion, polling, URL/history synchronization, and state transitions. Bootstrap owns presentational primitives and modal mechanics. `board.css` owns Agent Board tokens, Kanban layout, responsive behavior, and application-specific state styling.
+- All board columns share the same neutral surface, border, and elevation. Counts are neutral; semantic TODO, in-progress, and done colors are reserved for column status text and task status badges.
+- The product header is text-led and uses a slim accent rule rather than an avatar or profile-like brand mark.
+- `board.js` owns API requests, DOM rendering, safe `textContent` insertion, polling, URL/history synchronization, and state transitions. Polling compares render keys before replacing project or task elements, and project selection adjusts only the pill row's horizontal scroll; background refreshes must not move the page or replace unchanged focused elements. Bootstrap owns presentational primitives and modal mechanics. `board.css` owns Agent Board tokens, Kanban layout, responsive behavior, and application-specific state styling.

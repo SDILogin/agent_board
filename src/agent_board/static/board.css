@@ -40,10 +40,10 @@ body { min-width: 320px; margin: 0; color: var(--ab-ink); background: var(--ab-c
 button { font: inherit; cursor: pointer; }
 button:focus-visible, .task-card:focus-visible, [role="tab"]:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
 
-.app-header { display: grid; grid-template-columns: minmax(220px, 1fr) auto auto; gap: var(--ab-space-5); align-items: center; padding: 22px clamp(18px, 4vw, 56px); color: #f5f8ff; background: var(--ab-navy); }
+.app-header { display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: var(--ab-space-5); align-items: center; padding: 22px clamp(18px, 4vw, 56px); color: #f5f8ff; background: var(--ab-navy); }
 .brand-lockup, .toolbar, .dialog-heading, .dialog-actions, .section-heading { display: flex; align-items: center; }
-.brand-lockup { gap: var(--ab-space-3); }
-.brand-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; color: var(--ab-navy); background: #a9c6ff; font-size: .78rem; font-weight: 800; letter-spacing: .08em; }
+.brand-lockup { gap: var(--ab-space-4); }
+.brand-accent { width: 3px; height: 42px; border-radius: 999px; background: #a9c6ff; }
 .eyebrow, .column-kicker { margin: 0 0 3px; color: var(--ab-muted); font-size: .7rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
 .app-header .eyebrow { color: #9fb0c9; }
 h1, h2, h3, p { margin-top: 0; }
@@ -68,15 +68,14 @@ h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -.025em; }
 .empty-state p:last-child { margin-bottom: 0; color: var(--ab-muted); }
 
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.column { min-height: 430px; padding: 18px; border-top: 4px solid var(--ab-todo); background: #eef2f7; }
-.column-in-progress { border-top-color: var(--ab-active); background: #f8f1e5; }
-.column-done { border-top-color: var(--ab-done); background: #eaf4ee; }
+.column { min-height: 430px; padding: 18px; border-color: var(--ab-line); background: var(--ab-surface); box-shadow: var(--ab-shadow-sm); }
 .column-heading { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 15px; }
 .column-kicker { margin-bottom: 4px; }
 .column h2 { margin: 0; font-size: .95rem; letter-spacing: .06em; }
-.count-badge { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 7px; border-radius: 999px; color: #fff; background: var(--ab-todo); font-size: .78rem; font-weight: 750; }
-.column-in-progress .count-badge { background: var(--ab-active); }
-.column-done .count-badge { background: var(--ab-done); }
+.column-todo h2 { color: var(--ab-todo); }
+.column-in-progress h2 { color: var(--ab-active); }
+.column-done h2 { color: var(--ab-done); }
+.count-badge { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 7px; border: 1px solid var(--ab-line); border-radius: 999px; color: var(--ab-ink); background: var(--ab-canvas); font-size: .78rem; font-weight: 750; }
 .task-list { display: grid; gap: 10px; align-content: start; }
 .task-card-shell { position: relative; }
 .task-card { width: 100%; padding: 15px 15px 50px; border: 1px solid var(--ab-line); border-radius: 10px; color: var(--ab-ink); text-align: left; background: var(--ab-surface); box-shadow: var(--ab-shadow-sm); transition: transform 120ms ease, box-shadow 120ms ease; }
@@ -121,7 +120,6 @@ h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -.025em; }
 
 @media (max-width: 860px) {
   .app-header { grid-template-columns: 1fr; gap: 15px; }
-  .updated-at { position: absolute; top: 24px; right: 18px; }
   .toolbar { flex-wrap: wrap; }
   .project-navigation { flex: 1 1 100%; }
   .project-tabs { max-width: none; flex: 1; }
