@@ -48,6 +48,15 @@ const state = {
   openedFromDirectLink: false,
 };
 
+let taskModal = null;
+let modalCloseReason = null;
+let modalReturnFocus = null;
+let modalReturnTaskId = null;
+let modalIsShowing = false;
+let modalHidePending = false;
+let modalIsHiding = false;
+let modalShowPending = false;
+
 function apiError(message, status = null) {
   const error = new Error(message);
   error.status = status;
@@ -128,14 +137,15 @@ function renderProjects() {
   state.projects.forEach((project) => {
     const tab = document.createElement("button");
     tab.type = "button";
-    tab.className = "project-chip";
+    const selected = project.id === state.selectedProjectId;
+    tab.className = `nav-link project-chip${selected ? " active" : ""}`;
     tab.id = `project-tab-${project.id}`;
     tab.dataset.projectId = String(project.id);
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", "board");
     tab.setAttribute("aria-label", `${project.name} · #${project.id}`);
-    tab.setAttribute("aria-selected", String(project.id === state.selectedProjectId));
-    tab.tabIndex = project.id === state.selectedProjectId ? 0 : -1;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
     tab.title = `${project.name} · #${project.id}`;
     tab.textContent = `${project.name} · #${project.id}`;
     elements.projectTabs.append(tab);
@@ -188,14 +198,14 @@ function renderCard(task) {
   shell.className = "task-card-shell";
   const card = document.createElement("button");
   card.type = "button";
-  card.className = "task-card";
+  card.className = "card card-body task-card";
   card.dataset.taskId = String(task.id);
   card.setAttribute("aria-label", `Open details for task ${task.id}: ${task.title}`);
   card.addEventListener("click", () => openTask(task.id, { historyMode: "push" }));
   const top = document.createElement("div");
   top.className = "task-card-top";
   addText(top, "span", "task-id", `#${task.id}`);
-  addText(top, "span", `task-state state-${task.state}`, formatEventType(task.state));
+  addText(top, "span", `badge rounded-pill task-state state-${task.state}`, formatEventType(task.state));
   card.append(top);
   addText(card, "h3", "", task.title);
   const description = task.description || "No description provided.";
@@ -209,7 +219,7 @@ function renderCard(task) {
   card.append(owner);
   const copy = document.createElement("button");
   copy.type = "button";
-  copy.className = "button button-secondary copy-button card-copy-button";
+  copy.className = "btn btn-outline-secondary button button-secondary copy-button card-copy-button";
   copy.textContent = "Copy reference";
   copy.setAttribute("aria-label", `Copy reference for task ${task.id}: ${task.title}`);
   copy.addEventListener("click", () => copyTaskReference(task, copy));
@@ -242,7 +252,7 @@ function renderEvents() {
   if (!state.events.length) { addText(elements.eventList, "li", "column-empty", "No history recorded."); return; }
   state.events.forEach((event) => {
     const item = document.createElement("li");
-    item.className = "event-item";
+    item.className = "list-group-item event-item";
     const top = document.createElement("div");
     top.className = "event-top";
     addText(top, "span", "event-type", formatEventType(event.event_type));
@@ -270,28 +280,71 @@ function renderDialog(task) {
   renderEvents();
 }
 
+function getTaskModal() {
+  if (!window.bootstrap?.Modal) throw new Error("Bootstrap modal is unavailable.");
+  if (!taskModal) taskModal = window.bootstrap.Modal.getOrCreateInstance(elements.dialog);
+  return taskModal;
+}
+
+function modalIsVisible() {
+  return elements.dialog.classList.contains("show");
+}
+
+function showTaskModal() {
+  if (modalIsHiding) {
+    modalShowPending = true;
+    return;
+  }
+  modalShowPending = false;
+  getTaskModal().show();
+}
+
+function hideTaskModal() {
+  if (modalIsShowing) {
+    modalHidePending = true;
+    return;
+  }
+  getTaskModal().hide();
+}
+
+function applyUserCloseRoute(wasDirectLink) {
+  clearLinkNotice();
+  if (wasDirectLink) writeRoute(state.selectedProjectId, null, "replace");
+  else if (readRoute().taskId !== null) window.history.back();
+}
+
 function closeDialog({ historyMode = null } = {}) {
   state.openTaskId = null;
   state.events = [];
-  if (elements.dialog.open) elements.dialog.close();
-  if (historyMode === "user") {
-    clearLinkNotice();
-    if (state.openedFromDirectLink) writeRoute(state.selectedProjectId, null, "replace");
-    else if (readRoute().taskId !== null) window.history.back();
-  }
+  const wasDirectLink = state.openedFromDirectLink;
+  if (historyMode === "user") applyUserCloseRoute(wasDirectLink);
   state.openedFromDirectLink = false;
+  if (modalIsVisible()) {
+    modalCloseReason = historyMode || "programmatic";
+    hideTaskModal();
+  } else {
+    modalCloseReason = null;
+  }
 }
 
 async function openTask(taskId, { historyMode = null } = {}) {
   const task = state.tasks.find((candidate) => candidate.id === taskId);
   if (!task) return;
-  if (historyMode) { clearLinkNotice(); writeRoute(task.project_id, task.id, historyMode); }
+  if (historyMode) {
+    modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalReturnTaskId = taskId;
+    clearLinkNotice();
+    writeRoute(task.project_id, task.id, historyMode);
+  }
   state.openedFromDirectLink = false;
   state.openTaskId = taskId;
   state.events = [];
   renderDialog(task);
   elements.eventsStatus.textContent = "Loading history…";
-  if (!elements.dialog.open) elements.dialog.showModal();
+  if (!modalIsVisible()) {
+    modalCloseReason = null;
+    showTaskModal();
+  }
   try {
     const payload = await fetchJson(`${API_ROOT}/tasks/${taskId}/events`);
     if (state.openTaskId !== taskId) return;
@@ -335,6 +388,8 @@ async function refresh() {
   if (state.refreshing) { state.refreshPending = true; return; }
   state.refreshing = true;
   const routeAtStart = window.location.search;
+  const previousOpenTaskId = state.openTaskId;
+  const previousOpenedFromDirectLink = state.openedFromDirectLink;
   elements.refreshButton.disabled = true;
   elements.refreshButton.textContent = "Refreshing…";
   try {
@@ -358,7 +413,9 @@ async function refresh() {
     state.tasks = tasks;
     state.openTaskId = openTask?.id ?? null;
     state.events = events;
-    state.openedFromDirectLink = Boolean(openTask && readRoute().taskId !== null);
+    state.openedFromDirectLink = Boolean(
+      openTask && (previousOpenTaskId === openTask.id ? previousOpenedFromDirectLink : readRoute().taskId !== null),
+    );
     state.hasLoaded = true;
     state.lastUpdated = new Date();
     renderProjects();
@@ -366,7 +423,10 @@ async function refresh() {
     if (openTask) {
       renderDialog(tasks.find((task) => task.id === openTask.id) || openTask);
       elements.eventsStatus.textContent = "";
-      if (!elements.dialog.open) elements.dialog.showModal();
+      if (!modalIsVisible()) {
+        modalCloseReason = null;
+        showTaskModal();
+      }
     } else closeDialog();
     writeRoute(state.selectedProjectId, state.openTaskId, "replace");
     if (resolved.notices.length) showLinkNotice(resolved.notices.join(" "));
@@ -425,8 +485,45 @@ elements.dialogCopy.addEventListener("click", () => {
   if (task) copyTaskReference(task, elements.dialogCopy);
 });
 elements.dialogClose.addEventListener("click", () => closeDialog({ historyMode: "user" }));
-elements.dialog.addEventListener("cancel", (event) => { event.preventDefault(); closeDialog({ historyMode: "user" }); });
 elements.dialog.addEventListener("click", (event) => { if (event.target === elements.dialog) closeDialog({ historyMode: "user" }); });
+elements.dialog.addEventListener("show.bs.modal", () => {
+  modalIsShowing = true;
+});
+elements.dialog.addEventListener("shown.bs.modal", () => {
+  modalIsShowing = false;
+  if (modalHidePending) {
+    modalHidePending = false;
+    hideTaskModal();
+  }
+});
+elements.dialog.addEventListener("hide.bs.modal", () => {
+  modalIsHiding = true;
+  if (modalCloseReason === null && state.openTaskId !== null) {
+    const wasDirectLink = state.openedFromDirectLink;
+    state.openTaskId = null;
+    state.events = [];
+    state.openedFromDirectLink = false;
+    applyUserCloseRoute(wasDirectLink);
+  }
+  modalCloseReason = null;
+});
+elements.dialog.addEventListener("hidden.bs.modal", () => {
+  modalIsHiding = false;
+  modalCloseReason = null;
+  const focusTarget = modalReturnFocus;
+  const focusTaskId = modalReturnTaskId;
+  modalReturnFocus = null;
+  modalReturnTaskId = null;
+  if (focusTarget?.isConnected) focusTarget.focus();
+  else if (focusTaskId !== null) document.querySelector(`[data-task-id="${focusTaskId}"]`)?.focus();
+  if (modalShowPending && state.openTaskId !== null) showTaskModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !modalIsVisible()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeDialog({ historyMode: "user" });
+}, true);
 window.addEventListener("popstate", () => { clearLinkNotice(); if (readRoute().taskId === null) closeDialog(); refresh(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_INTERVAL_MS);

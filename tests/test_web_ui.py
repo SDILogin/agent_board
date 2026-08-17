@@ -1,6 +1,7 @@
 """Browser-level checks for the read-only board."""
 
 import json
+import re
 import threading
 
 import pytest
@@ -87,6 +88,31 @@ def test_empty_database_shows_no_projects(page, ui_server):
     goto_board(page, ui_server)
     expect(page.locator("#empty-state")).to_be_visible()
     expect(page.locator("#board")).to_be_hidden()
+
+
+def test_bootstrap_assets_are_local_and_components_use_documented_classes(page, api_request, ui_server):
+    project = create_project(api_request, "Bootstrap")
+    task = create_task(api_request, project["id"], "Bootstrap task")
+    external_requests = []
+    page.on(
+        "request",
+        lambda request: external_requests.append(request.url)
+        if request.url.startswith(("http://", "https://")) and not request.url.startswith(ui_server)
+        else None,
+    )
+
+    goto_board(page, ui_server)
+
+    expect(page.locator('link[href*="/static/vendor/bootstrap/5.3.8/"]')).to_have_count(1)
+    expect(page.locator('script[src*="/static/vendor/bootstrap/5.3.8/"]')).to_have_count(1)
+    expect(page.locator("#status-banner")).to_have_class(re.compile(r".*\balert\b.*"))
+    expect(page.locator("#link-notice")).to_have_class(re.compile(r".*\balert\b.*"))
+    expect(page.locator(f'[data-task-id="{task["id"]}"]')).to_have_class(re.compile(r".*\bcard\b.*"))
+    expect(page.locator(f'[data-task-id="{task["id"]}"] .task-state')).to_have_class(
+        re.compile(r".*\bbadge\b.*")
+    )
+    expect(page.locator("#task-dialog")).to_have_class(re.compile(r".*\bmodal\b.*"))
+    assert external_requests == []
 
 
 def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server):
@@ -305,6 +331,19 @@ def test_keyboard_opens_and_closes_task_dialog(page, api_request, ui_server):
     expect(page.locator("#task-dialog")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("#task-dialog")).to_be_hidden()
+
+
+def test_modal_close_restores_focus_to_opening_card(page, api_request, ui_server):
+    project = create_project(api_request, "Focus")
+    task = create_task(api_request, project["id"], "Focus task")
+    goto_board(page, ui_server)
+    card = page.locator(f'[data-task-id="{task["id"]}"]')
+    card.focus()
+    card.press("Enter")
+    expect(page.locator("#task-dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#task-dialog")).to_be_hidden()
+    expect(card).to_be_focused()
 
 
 def test_manual_refresh_and_polling_reflect_agent_changes(page, api_request, ui_server):

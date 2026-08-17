@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101827">
     <title>Agent Board</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/5.3.8/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='board.css') }}">
   </head>
   <body>
@@ -19,9 +20,9 @@
       <div class="toolbar" aria-label="Board controls">
         <nav id="project-navigation" class="project-navigation" aria-label="Projects">
           <span class="project-navigation-label">Projects</span>
-          <div id="project-tabs" class="project-tabs" role="tablist" aria-label="Projects"></div>
+          <div id="project-tabs" class="project-tabs nav nav-pills" role="tablist" aria-label="Projects"></div>
         </nav>
-        <button id="refresh-button" class="button button-secondary" type="button">
+        <button id="refresh-button" class="button button-secondary btn btn-outline-light" type="button">
           Refresh
         </button>
       </div>
@@ -29,87 +30,94 @@
     </header>
 
     <main class="page-shell">
-      <section id="status-banner" class="status-banner" role="status" hidden>
+      <section id="status-banner" class="status-banner alert alert-warning" role="status" hidden>
         <div>
           <strong id="status-title">Board is out of date</strong>
           <p id="status-message">The latest data could not be loaded.</p>
         </div>
-        <button id="retry-button" class="button button-secondary" type="button">Try again</button>
+        <button id="retry-button" class="button button-secondary btn btn-outline-secondary" type="button">Try again</button>
       </section>
 
-      <section id="link-notice" class="link-notice" role="status" hidden>
+      <section id="link-notice" class="link-notice alert alert-info" role="status" hidden>
         <strong>Link updated</strong>
         <p id="link-notice-message"></p>
       </section>
 
-      <section id="empty-state" class="empty-state" hidden>
-        <p class="eyebrow">Nothing to inspect yet</p>
-        <h2>No projects available</h2>
-        <p>Create a project through the Agent Board API, then refresh this page.</p>
+      <section id="empty-state" class="empty-state card" hidden>
+        <div class="card-body">
+          <p class="eyebrow">Nothing to inspect yet</p>
+          <h2>No projects available</h2>
+          <p>Create a project through the Agent Board API, then refresh this page.</p>
+        </div>
       </section>
 
       <section id="board" class="board" role="tabpanel" aria-label="Project task board" hidden>
-        <div class="column column-todo" data-state="todo">
+        <div class="column column-todo card" data-state="todo">
           <div class="column-heading">
             <div>
               <p class="column-kicker">Queue</p>
               <h2>TODO</h2>
             </div>
-            <span id="todo-count" class="count-badge">0</span>
+            <span id="todo-count" class="count-badge badge">0</span>
           </div>
           <div id="todo-list" class="task-list" aria-label="Todo tasks"></div>
         </div>
-        <div class="column column-in-progress" data-state="in_progress">
+        <div class="column column-in-progress card" data-state="in_progress">
           <div class="column-heading">
             <div>
               <p class="column-kicker">Active work</p>
               <h2>IN PROGRESS</h2>
             </div>
-            <span id="in-progress-count" class="count-badge">0</span>
+            <span id="in-progress-count" class="count-badge badge">0</span>
           </div>
           <div id="in-progress-list" class="task-list" aria-label="In progress tasks"></div>
         </div>
-        <div class="column column-done" data-state="done">
+        <div class="column column-done card" data-state="done">
           <div class="column-heading">
             <div>
               <p class="column-kicker">Completed</p>
               <h2>DONE</h2>
             </div>
-            <span id="done-count" class="count-badge">0</span>
+            <span id="done-count" class="count-badge badge">0</span>
           </div>
           <div id="done-list" class="task-list" aria-label="Done tasks"></div>
         </div>
       </section>
     </main>
 
-    <dialog id="task-dialog" aria-labelledby="dialog-title">
-      <div class="dialog-shell">
-        <div class="dialog-heading">
+    <div id="task-dialog" class="task-dialog modal fade" tabindex="-1" aria-labelledby="dialog-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="dialog-shell modal-content">
+          <div class="dialog-heading modal-header">
           <div>
             <p id="dialog-task-id" class="eyebrow"></p>
-            <h2 id="dialog-title">Task details</h2>
+            <h2 id="dialog-title" class="modal-title">Task details</h2>
           </div>
           <div class="dialog-actions">
-            <button id="dialog-copy" class="button button-secondary copy-button" type="button">
+            <button id="dialog-copy" class="button button-secondary btn btn-outline-secondary copy-button" type="button">
               Copy reference
             </button>
-            <button id="dialog-close" class="icon-button" type="button" aria-label="Close task details">×</button>
+            <button id="dialog-close" class="icon-button btn-close" type="button" aria-label="Close task details"></button>
+          </div>
+          </div>
+          <div class="modal-body">
+            <p id="dialog-description" class="dialog-description"></p>
+            <dl id="dialog-metadata" class="metadata-grid"></dl>
+            <section class="events-section" aria-labelledby="events-heading">
+              <div class="section-heading">
+                <h3 id="events-heading">History</h3>
+                <span id="events-status" class="muted-label"></span>
+              </div>
+              <ol id="event-list" class="event-list list-group"></ol>
+            </section>
           </div>
         </div>
-        <p id="dialog-description" class="dialog-description"></p>
-        <dl id="dialog-metadata" class="metadata-grid"></dl>
-        <section class="events-section" aria-labelledby="events-heading">
-          <div class="section-heading">
-            <h3 id="events-heading">History</h3>
-            <span id="events-status" class="muted-label"></span>
-          </div>
-          <ol id="event-list" class="event-list"></ol>
-        </section>
       </div>
-    </dialog>
+    </div>
 
     <p id="copy-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
 
+    <script src="{{ url_for('static', filename='vendor/bootstrap/5.3.8/bootstrap.bundle.min.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='board.js') }}"></script>
   </body>
 </html>
