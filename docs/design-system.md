@@ -30,7 +30,7 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 | Agent Board UI | Bootstrap foundation | Application-owned behavior |
 | --- | --- | --- |
 | Project selector | `nav nav-pills` / `nav-link` visual language | URL selection, ordered projects, roving tab focus, polling, and horizontal scrolling |
-| Task and empty states | `card`, `card-body` | Kanban placement and task-card composition |
+| Task and empty states | `card`, `card-body` | Compact Kanban title rows, icon-only copy actions, hover/focus description previews, and the empty state |
 | Refresh, retry, copy, and close | `btn`, `btn-outline-*`, `btn-close` | Copy feedback and route-aware close behavior |
 | State counts | `badge` | Neutral count presentation shared by every column |
 | Load and link messages | `alert alert-warning` / `alert-info` | Existing live-region text and visibility |
@@ -43,6 +43,7 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 - Focus indicators are visible and use a high-contrast three-pixel outline. Project tabs use roving `tabindex` with Arrow, Home, and End support; the Bootstrap tab plugin is intentionally not used because project tabs own data fetching and URL state.
 - The task detail uses Bootstrap modal semantics (`aria-modal`, labelled title, Escape/backdrop close, and focus return). Route/history behavior remains the responsibility of `board.js`; the vendor bundle supplies only the modal primitive.
 - The board is a three-column CSS grid on wide screens. At narrow widths it becomes a horizontally scrollable snap row, and the project pills remain horizontally scrollable without changing their accessible tab semantics.
-- All board columns share the same neutral surface, border, and elevation. Counts are neutral; semantic TODO, in-progress, and done colors are reserved for column status text and task status badges.
+- All board columns share the same neutral surface, border, and elevation. Counts are neutral; semantic TODO, in-progress, and done colors are reserved for the column status labels.
 - The product header is text-led and uses a slim accent rule rather than an avatar or profile-like brand mark.
+- Dashboard task cards stay intentionally compact: the title opens the full modal and the adjacent icon-only button copies the reference. Pointer hover and keyboard focus may reveal a non-interactive description preview; touch users use the modal, which remains the authoritative detail surface. Icon-only controls require an accessible name and visible focus state.
 - `board.js` owns API requests, DOM rendering, safe `textContent` insertion, polling, URL/history synchronization, and state transitions. Polling compares render keys before replacing project or task elements, and project selection adjusts only the pill row's horizontal scroll; background refreshes must not move the page or replace unchanged focused elements. Bootstrap owns presentational primitives and modal mechanics. `board.css` owns Agent Board tokens, Kanban layout, responsive behavior, and application-specific state styling.

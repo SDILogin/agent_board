@@ -205,19 +205,70 @@ function fallbackCopy(text) {
 
 async function copyTaskReference(task, button) {
   const originalText = button.textContent;
+  const originalLabel = button.getAttribute("aria-label");
+  const originalTitle = button.getAttribute("title");
+  const iconOnly = button.classList.contains("card-copy-button");
   try {
     if (navigator.clipboard?.writeText) {
       try { await navigator.clipboard.writeText(taskReference(task)); } catch (_error) { fallbackCopy(taskReference(task)); }
     } else {
       fallbackCopy(taskReference(task));
     }
-    button.textContent = "Copied";
+    if (iconOnly) {
+      button.setAttribute("aria-label", `Copied reference for task ${task.id}`);
+      button.title = "Copied";
+    } else {
+      button.textContent = "Copied";
+    }
     elements.copyStatus.textContent = `Copied reference for task #${task.id}.`;
   } catch (_error) {
-    button.textContent = "Copy failed";
+    if (iconOnly) {
+      button.setAttribute("aria-label", `Copy failed for task ${task.id}`);
+      button.title = "Copy failed";
+    } else {
+      button.textContent = "Copy failed";
+    }
     elements.copyStatus.textContent = `Could not copy reference for task #${task.id}.`;
   }
-  window.setTimeout(() => { if (button.isConnected) button.textContent = originalText; }, 1800);
+  window.setTimeout(() => {
+    if (!button.isConnected) return;
+    if (iconOnly) {
+      if (originalLabel === null) button.removeAttribute("aria-label");
+      else button.setAttribute("aria-label", originalLabel);
+      if (originalTitle === null) button.removeAttribute("title");
+      else button.title = originalTitle;
+    } else {
+      button.textContent = originalText;
+    }
+  }, 1800);
+}
+
+function copyIcon() {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 16 16");
+  icon.setAttribute("width", "16");
+  icon.setAttribute("height", "16");
+  icon.setAttribute("fill", "currentColor");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M4 2.5A1.5 1.5 0 0 1 5.5 1h7A1.5 1.5 0 0 1 14 2.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 9.5zm1.5-.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5zM2.5 5A.5.5 0 0 0 2 5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V12h1v.5A1.5 1.5 0 0 1 9.5 14h-7A1.5 1.5 0 0 1 1 12.5v-7A1.5 1.5 0 0 1 2.5 4H3v1z");
+  icon.append(path);
+  return icon;
+}
+
+function positionTaskPreview(shell, preview) {
+  window.requestAnimationFrame(() => {
+    if (!shell.isConnected || !preview.isConnected) return;
+    const shellRect = shell.getBoundingClientRect();
+    const previewHeight = preview.getBoundingClientRect().height;
+    const spaceBelow = window.innerHeight - shellRect.bottom;
+    const spaceAbove = shellRect.top;
+    const showAbove = spaceBelow < previewHeight + 12 && spaceAbove > spaceBelow;
+    const availableSpace = Math.max(64, (showAbove ? spaceAbove : spaceBelow) - 12);
+    shell.classList.toggle("preview-above", showAbove);
+    shell.style.setProperty("--task-preview-max-height", `${availableSpace}px`);
+  });
 }
 
 function renderCard(task) {
@@ -227,30 +278,31 @@ function renderCard(task) {
   card.type = "button";
   card.className = "card card-body task-card";
   card.dataset.taskId = String(task.id);
-  card.setAttribute("aria-label", `Open details for task ${task.id}: ${task.title}`);
+  card.setAttribute("aria-label", `Open details for task ${task.id}, ${formatEventType(task.state)}: ${task.title}`);
   card.addEventListener("click", () => openTask(task.id, { historyMode: "push" }));
-  const top = document.createElement("div");
-  top.className = "task-card-top";
-  addText(top, "span", "task-id", `#${task.id}`);
-  addText(top, "span", `badge rounded-pill task-state state-${task.state}`, formatEventType(task.state));
-  card.append(top);
-  addText(card, "h3", "", task.title);
-  const description = task.description || "No description provided.";
-  addText(card, "p", "task-description", description.length > 140 ? `${description.slice(0, 137)}…` : description);
-  const owner = document.createElement("p");
-  owner.className = "task-owner";
-  owner.append(document.createTextNode("Session: "));
-  const ownerValue = document.createElement("strong");
-  ownerValue.textContent = task.owner_session_id || "Unassigned";
-  owner.append(ownerValue);
-  card.append(owner);
+  addText(card, "h3", "task-card-title", task.title);
   const copy = document.createElement("button");
   copy.type = "button";
-  copy.className = "btn btn-outline-secondary button button-secondary copy-button card-copy-button";
-  copy.textContent = "Copy reference";
+  copy.className = "btn btn-outline-secondary btn-sm button button-secondary copy-button card-copy-button";
   copy.setAttribute("aria-label", `Copy reference for task ${task.id}: ${task.title}`);
+  copy.title = "Copy reference";
+  copy.append(copyIcon());
   copy.addEventListener("click", () => copyTaskReference(task, copy));
-  shell.append(card, copy);
+  const preview = document.createElement("div");
+  preview.className = "task-preview";
+  preview.id = `task-preview-${task.id}`;
+  preview.setAttribute("aria-hidden", "true");
+  addText(preview, "p", "task-preview-description", task.description || "No description provided.");
+  addText(
+    preview,
+    "p",
+    "task-preview-metadata",
+    `#${task.id} · ${formatEventType(task.state)} · Session: ${task.owner_session_id || "Unassigned"}`,
+  );
+  const updatePreviewPosition = () => positionTaskPreview(shell, preview);
+  shell.addEventListener("pointerenter", updatePreviewPosition);
+  shell.addEventListener("focusin", updatePreviewPosition);
+  shell.append(card, copy, preview);
   return shell;
 }
 

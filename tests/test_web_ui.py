@@ -108,9 +108,8 @@ def test_bootstrap_assets_are_local_and_components_use_documented_classes(page, 
     expect(page.locator("#status-banner")).to_have_class(re.compile(r".*\balert\b.*"))
     expect(page.locator("#link-notice")).to_have_class(re.compile(r".*\balert\b.*"))
     expect(page.locator(f'[data-task-id="{task["id"]}"]')).to_have_class(re.compile(r".*\bcard\b.*"))
-    expect(page.locator(f'[data-task-id="{task["id"]}"] .task-state')).to_have_class(
-        re.compile(r".*\bbadge\b.*")
-    )
+    expect(page.locator(".card-copy-button")).to_have_class(re.compile(r".*\bbtn\b.*"))
+    expect(page.locator(".card-copy-button svg")).to_have_count(1)
     expect(page.locator("#task-dialog")).to_have_class(re.compile(r".*\bmodal\b.*"))
     assert external_requests == []
 
@@ -131,9 +130,9 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     expect(page.locator("#todo-list [data-task-id]")).to_have_attribute("data-task-id", str(todo["id"]))
     expect(page.locator("#in-progress-list [data-task-id]")).to_have_attribute("data-task-id", str(active["id"]))
     expect(page.locator("#done-list [data-task-id]")).to_have_attribute("data-task-id", str(done["id"]))
-    expect(page.locator("#in-progress-list .task-owner")).to_contain_text("agent-active")
-    expect(page.locator("#done-list .task-owner")).to_contain_text("agent-done")
-    expect(page.locator("#todo-list .task-owner")).to_contain_text("Unassigned")
+    expect(page.locator("#in-progress-list .task-preview-metadata")).to_contain_text("agent-active")
+    expect(page.locator("#done-list .task-preview-metadata")).to_contain_text("agent-done")
+    expect(page.locator("#todo-list .task-preview-metadata")).to_contain_text("Unassigned")
 
 
 def test_columns_are_neutral_and_only_status_labels_use_state_colors(
@@ -148,7 +147,7 @@ def test_columns_are_neutral_and_only_status_labels_use_state_colors(
     complete(api_request, done["id"], "visual-agent")
 
     goto_board(page, ui_server)
-    expect(page.locator(".task-state")).to_have_count(3)
+    expect(page.locator(".task-state")).to_have_count(0)
     styles = page.evaluate(
         """() => ({
           columnBackgrounds: [...document.querySelectorAll('.column')]
@@ -159,17 +158,55 @@ def test_columns_are_neutral_and_only_status_labels_use_state_colors(
             .map(element => getComputedStyle(element).backgroundColor),
           headingColors: [...document.querySelectorAll('.column h2')]
             .map(element => getComputedStyle(element).color),
-          taskStateBackgrounds: [...document.querySelectorAll('.task-state')]
-            .map(element => getComputedStyle(element).backgroundColor),
         })"""
     )
     assert len(set(styles["columnBackgrounds"])) == 1
     assert len(set(styles["columnBorders"])) == 1
     assert len(set(styles["countBackgrounds"])) == 1
     assert len(set(styles["headingColors"])) == 3
-    assert len(set(styles["taskStateBackgrounds"])) == 3
     expect(page.locator(".brand-mark")).to_have_count(0)
     expect(page.locator(".brand-accent")).to_be_visible()
+
+
+def test_task_cards_are_compact_and_preview_description_on_hover_and_focus(
+    page, api_request, ui_server
+):
+    project = create_project(api_request, "Compact cards")
+    first = create_task(
+        api_request,
+        project["id"],
+        "A concise dashboard title",
+        "Full description shown only in the preview and details modal.",
+    )
+    for index in range(7):
+        create_task(api_request, project["id"], f"Additional compact task {index}")
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    goto_board(page, ui_server)
+    cards = page.locator("#todo-list .task-card-shell")
+    expect(cards).to_have_count(8)
+    assert max(cards.evaluate_all("elements => elements.map(element => element.offsetHeight)")) <= 42
+    assert cards.last.bounding_box()["y"] + cards.last.bounding_box()["height"] < 900
+
+    opener = page.locator(f'[data-task-id="{first["id"]}"]')
+    copy_button = cards.first.locator(".card-copy-button")
+    preview = cards.first.locator(".task-preview")
+    expect(opener.locator(".task-card-title")).to_have_text("A concise dashboard title")
+    expect(copy_button).to_have_attribute("aria-label", re.compile(r"Copy reference for task"))
+    expect(copy_button.locator("svg")).to_have_count(1)
+    expect(preview).to_be_hidden()
+
+    opener.hover()
+    expect(preview).to_be_visible()
+    expect(preview).to_contain_text("Full description shown only in the preview")
+    assert preview.evaluate("element => getComputedStyle(element).pointerEvents") == "none"
+
+    page.locator("h1").hover()
+    expect(preview).to_be_hidden()
+    opener.focus()
+    expect(preview).to_be_visible()
+    opener.press("Enter")
+    expect(page.locator("#task-dialog")).to_be_visible()
 
 
 def test_project_tabs_are_id_ordered_and_expose_selected_state(page, api_request, ui_server):
