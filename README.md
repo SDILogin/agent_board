@@ -2,7 +2,7 @@
 
 Local-first task board for coordinating coding agents. Projects and tasks are stored locally.
 
-## Run
+## Setup
 
 Requires Docker Desktop.
 
@@ -12,7 +12,13 @@ From the project directory:
 ./setup.sh
 ```
 
-The script starts Agent Board and installs the shared `agent-board` skill for detected Codex, Claude Code, or Gemini CLI installations.
+The script installs the shared `agent-board` skill for detected Codex, Claude Code, or Gemini CLI installations.
+
+## Run
+
+```bash
+docker compose up --build --detach --wait
+```
 
 Open the board at <http://localhost:8080/>.
 
