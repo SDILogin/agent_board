@@ -6,13 +6,15 @@ Agent Board is a local-first task board for coordinating multiple coding agents.
 
 Docker Desktop is required.
 
-From the project directory, start Agent Board with:
+From the project directory, run:
 
 ```bash
-docker compose up --build --detach --wait
+./setup.sh
 ```
 
-The SQLite database is initialized automatically and stored in a persistent Docker volume.
+Setup verifies Docker and Docker Compose, starts Agent Board, and installs the shared `agent-board` skill for each detected Codex, Claude Code, or Gemini CLI installation. Coding agents are optional. Existing skill directories not managed by Agent Board are never overwritten.
+
+The SQLite database is initialized automatically and stored in a persistent Docker volume. Container restarts do not create projects or tasks.
 
 Open the read-only board at <http://localhost:8080/>. It refreshes automatically while the page is visible; agents continue to manage projects and tasks through the API.
 

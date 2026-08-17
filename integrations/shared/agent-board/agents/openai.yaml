@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Board"
+  short_description: "Coordinate coding work through Agent Board"
+  default_prompt: "Use $agent-board to coordinate the next task through delegated implementation, verification, one final commit, and completion."
