@@ -118,6 +118,21 @@ def test_agent_board_skill_preserves_explicit_api_rules_and_metadata():
     assert "one final commit" in metadata
 
 
+def test_agent_board_skill_distinguishes_sandbox_failure_from_service_failure():
+    skill = SKILL.read_text(encoding="utf-8")
+    ordered_checks = [
+        "Verify the service",
+        "Retry the same health request with host-network access",
+        "docker ps --filter publish=8080",
+    ]
+    positions = [skill.index(check) for check in ordered_checks]
+    assert positions == sorted(positions)
+    assert "does not prove that Agent Board is stopped" in skill
+    assert "Docker socket permission errors inside a sandbox are not evidence" in skill
+    assert "The HTTP health endpoint remains authoritative" in skill
+    assert "Never read the SQLite database as a fallback" in skill
+
+
 def test_setup_requires_docker(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

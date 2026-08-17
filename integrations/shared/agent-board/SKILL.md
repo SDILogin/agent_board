@@ -15,6 +15,7 @@ Use the local HTTP API at `http://localhost:8080`. Use direct `curl` requests; A
 - Claim only work that can be started immediately. Taking a task means claiming it and continuing its implementation, not stopping after the claim.
 - Inspect a task and its event history before changing code.
 - Keep lifecycle changes and progress notes in Agent Board. Do not create local context files.
+- Do not report Agent Board as unavailable from one sandboxed connection failure. Follow the service availability diagnosis before concluding that the service is down.
 - If a claim returns `409`, refresh the task list and choose other available work.
 - Use the owning session for edits, release, and completion of an `in_progress` task.
 - Act as the coordinator for the task. Own its board session, verification, commit, and lifecycle.
@@ -28,6 +29,8 @@ Use the local HTTP API at `http://localhost:8080`. Use direct `curl` requests; A
    ```bash
    curl --fail-with-body --silent --show-error http://localhost:8080/health
    ```
+
+   If this fails, follow [Service availability diagnosis](#service-availability-diagnosis) before reporting that Agent Board is unavailable.
 
 2. Discover explicit IDs:
 
@@ -84,6 +87,31 @@ curl --fail-with-body --silent --show-error \
   --data '{"session_id":"SESSION_ID","text":"PROGRESS_NOTE"}' \
   http://localhost:8080/api/agent_board/tasks/TASK_ID/notes
 ```
+
+## Service availability diagnosis
+
+A failed health request from a sandboxed process does not prove that Agent Board is stopped. Some execution environments block access to the host loopback interface and Docker socket.
+
+1. Retry the same health request with host-network access or the environment's equivalent elevated permission. If it succeeds, continue through the API and explain that the initial failure came from sandbox isolation.
+2. Only if the host-network health request also fails, inspect containers with host Docker-socket access:
+
+   ```bash
+   docker ps --filter publish=8080 --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+   ```
+
+   When running from the Agent Board checkout, also use `docker compose ps`. Use the discovered container name for a detailed health check when needed:
+
+   ```bash
+   docker inspect --format '{{json .State.Health}}' CONTAINER_NAME
+   ```
+
+3. Interpret the results precisely:
+   - A successful host-network health request means the API is available even if the sandboxed request failed.
+   - A healthy container with a failed host-network request indicates a networking or port-publication problem.
+   - A missing, stopped, or unhealthy container indicates a service problem; report its exact state and start or rebuild it only when authorized.
+   - Docker socket permission errors inside a sandbox are not evidence that Docker or Agent Board is down. Retry with host Docker access.
+
+The HTTP health endpoint remains authoritative for service availability. Docker state is a diagnostic fallback. Never read the SQLite database as a fallback.
 
 ## Important out-of-scope findings
 
