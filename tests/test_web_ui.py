@@ -111,6 +111,7 @@ def test_bootstrap_assets_are_local_and_components_use_documented_classes(page, 
     expect(page.locator(".card-copy-button")).to_have_class(re.compile(r".*\bbtn\b.*"))
     expect(page.locator(".card-copy-button svg")).to_have_count(1)
     expect(page.locator("#task-dialog")).to_have_class(re.compile(r".*\bmodal\b.*"))
+    expect(page.locator("#refresh-button")).to_have_count(0)
     expect(page.locator(".app-header .project-navigation")).to_have_count(0)
     expect(page.locator(".page-shell > #project-navigation")).to_have_count(1)
     expect(page.locator(".app-header .eyebrow")).to_have_count(0)
@@ -433,15 +434,14 @@ def test_modal_close_restores_focus_to_opening_card(page, api_request, ui_server
     expect(card).to_be_focused()
 
 
-def test_manual_refresh_and_polling_reflect_agent_changes(page, api_request, ui_server):
+def test_automatic_refresh_reflects_agent_changes(page, api_request, ui_server):
     project = create_project(api_request, "Updates")
     task = create_task(api_request, project["id"], "Agent-managed task")
     goto_board(page, ui_server)
     initial_history_length = page.evaluate("history.length")
     initial_url = page.url
     claim(api_request, task["id"], "agent-poll")
-    page.locator("#refresh-button").click()
-    expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task")
+    expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task", timeout=7000)
     assert page.evaluate("history.length") == initial_history_length
     assert page.url == initial_url
     request_json(api_request, "POST", f"/api/agent_board/tasks/{task['id']}/release", {"session_id": "agent-poll"})
@@ -474,12 +474,14 @@ def test_unchanged_poll_keeps_page_position_and_existing_dom(page, api_request, 
 
     page.add_init_script(
         """window.__delayProjectRefresh = false;
+        window.__pollStarted = false;
         const originalFetch = window.fetch.bind(window);
         window.fetch = (...args) => {
           const response = originalFetch(...args);
           if (!window.__delayProjectRefresh || !String(args[0]).endsWith('/api/agent_board/projects')) {
             return response;
           }
+          window.__pollStarted = true;
           return new Promise((resolve, reject) => {
             window.setTimeout(() => response.then(resolve, reject), 700);
           });
@@ -504,13 +506,11 @@ def test_unchanged_poll_keeps_page_position_and_existing_dom(page, api_request, 
     initial_scroll_y = page.evaluate("window.scrollY")
     assert initial_scroll_y > 0
 
-    expect(page.locator("#refresh-button")).to_have_text("Refreshing…", timeout=7000)
-    refreshing_tab_x = selected_tab.bounding_box()["x"]
-    expect(page.locator("#refresh-button")).to_have_text("Refresh", timeout=3000)
+    page.wait_for_function("window.__pollStarted === true", timeout=7000)
+    page.wait_for_timeout(1000)
     refreshed_tab_x = selected_tab.bounding_box()["x"]
 
     assert page.evaluate("window.scrollY") == initial_scroll_y
-    assert refreshing_tab_x == pytest.approx(initial_tab_x, abs=0.5)
     assert refreshed_tab_x == pytest.approx(initial_tab_x, abs=0.5)
     expect(page.locator('#project-tabs [data-poll-sentinel="stable"]')).to_have_count(1)
     expect(page.locator('#done-list [data-poll-sentinel="stable"]')).to_have_count(1)
@@ -562,8 +562,7 @@ def test_failed_refresh_keeps_board_and_retry_recovers(page, api_request, ui_ser
             route.continue_()
 
     page.route(endpoint, intercept)
-    page.locator("#refresh-button").click()
-    expect(page.locator("#status-banner")).to_be_visible()
+    expect(page.locator("#status-banner")).to_be_visible(timeout=7000)
     expect(page.locator("#todo-list")).to_contain_text("Keep this card")
     page.locator("#retry-button").click()
     expect(page.locator("#status-banner")).to_be_hidden()

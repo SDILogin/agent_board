@@ -54,14 +54,11 @@ h1 { margin-bottom: 0; font-size: 1.2rem; letter-spacing: -.025em; }
 .project-chip { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--ab-line); border-radius: 999px; color: var(--ab-muted); background: var(--ab-surface); font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .project-chip:hover, .project-chip:focus-visible { border-color: #aebdce; color: var(--ab-ink); background: #f8fafc; }
 .project-chip[aria-selected="true"], .project-chip.active { border-color: var(--ab-blue); color: var(--ab-blue); background: #eef4ff; }
-/* Preserve the toolbar layout when the async label changes to "Refreshing…". */
-#refresh-button { flex: 0 0 7rem; inline-size: 7rem; white-space: nowrap; }
 .updated-at { margin: 0; color: #9fb0c9; font-size: .77rem; white-space: nowrap; }
 
 .page-shell { width: min(1480px, 100%); margin: 0 auto; padding: 16px clamp(14px, 4vw, 56px) 56px; }
 .button { font-size: .85rem; font-weight: 700; }
 .button-secondary { color: var(--ab-ink); background: var(--ab-surface); border-color: var(--ab-line); }
-.app-header .button-secondary { color: #f5f8ff; background: #263750; border-color: #4b5c77; }
 .status-banner, .link-notice { margin-bottom: 20px; }
 .status-banner { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
 .status-banner p, .link-notice p { margin: 4px 0 0; font-size: .85rem; }

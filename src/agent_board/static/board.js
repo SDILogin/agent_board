@@ -6,7 +6,6 @@ const elements = {
   emptyState: document.querySelector("#empty-state"),
   projectNavigation: document.querySelector("#project-navigation"),
   projectTabs: document.querySelector("#project-tabs"),
-  refreshButton: document.querySelector("#refresh-button"),
   retryButton: document.querySelector("#retry-button"),
   statusBanner: document.querySelector("#status-banner"),
   statusMessage: document.querySelector("#status-message"),
@@ -495,8 +494,6 @@ async function refresh() {
   const routeAtStart = window.location.search;
   const previousOpenTaskId = state.openTaskId;
   const previousOpenedFromDirectLink = state.openedFromDirectLink;
-  elements.refreshButton.disabled = true;
-  elements.refreshButton.textContent = "Refreshing…";
   try {
     const projectPayload = await fetchJson(`${API_ROOT}/projects`);
     const projects = sortProjects(projectPayload.items || []);
@@ -543,8 +540,6 @@ async function refresh() {
     renderBoard();
   } finally {
     state.refreshing = false;
-    elements.refreshButton.disabled = false;
-    elements.refreshButton.textContent = "Refresh";
     if (state.refreshPending) { state.refreshPending = false; window.queueMicrotask(refresh); }
   }
 }
@@ -583,7 +578,6 @@ elements.projectTabs.addEventListener("keydown", (event) => {
   const nextProjectId = Number(tabs[nextIndex].dataset.projectId);
   selectProject(nextProjectId);
 });
-elements.refreshButton.addEventListener("click", refresh);
 elements.retryButton.addEventListener("click", refresh);
 elements.dialogCopy.addEventListener("click", () => {
   const task = state.tasks.find((candidate) => candidate.id === state.openTaskId);
