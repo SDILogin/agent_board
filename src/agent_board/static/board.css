@@ -40,25 +40,25 @@ body { min-width: 320px; margin: 0; color: var(--ab-ink); background: var(--ab-c
 button { font: inherit; cursor: pointer; }
 button:focus-visible, .task-card:focus-visible, [role="tab"]:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
 
-.app-header { display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: var(--ab-space-5); align-items: center; padding: 22px clamp(18px, 4vw, 56px); color: #f5f8ff; background: var(--ab-navy); }
+.app-header { display: grid; grid-template-columns: minmax(220px, 1fr) auto; gap: var(--ab-space-5); align-items: center; padding: 12px clamp(18px, 4vw, 56px); color: #f5f8ff; background: var(--ab-navy); }
 .brand-lockup, .toolbar, .dialog-heading, .dialog-actions, .section-heading { display: flex; align-items: center; }
-.brand-lockup { gap: var(--ab-space-4); }
-.brand-accent { width: 3px; height: 42px; border-radius: 999px; background: #a9c6ff; }
+.brand-lockup { gap: 12px; }
+.brand-accent { width: 3px; height: 24px; border-radius: 999px; background: #a9c6ff; }
 .eyebrow, .column-kicker { margin: 0 0 3px; color: var(--ab-muted); font-size: .7rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
-.app-header .eyebrow { color: #9fb0c9; }
 h1, h2, h3, p { margin-top: 0; }
-h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -.025em; }
+h1 { margin-bottom: 0; font-size: 1.2rem; letter-spacing: -.025em; }
 .toolbar { gap: 14px; min-width: 0; }
-.project-navigation { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.project-navigation-label { color: #c7d3e6; font-size: .85rem; font-weight: 650; }
-.project-tabs { display: flex; flex-wrap: nowrap; max-width: min(52vw, 760px); min-width: 0; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
-.project-chip { flex: 0 0 auto; padding: 8px 11px; border: 1px solid #71819a; border-radius: 999px; color: #dce6f5; background: transparent; font-size: .8rem; font-weight: 700; white-space: nowrap; }
-.project-chip[aria-selected="true"], .project-chip.active { border-color: #a9c6ff; color: var(--ab-navy); background: #a9c6ff; }
+.project-navigation { display: flex; min-width: 0; align-items: center; gap: 10px; margin-bottom: 18px; padding: 0 0 10px; border-bottom: 1px solid var(--ab-line); }
+.project-navigation-label { flex: 0 0 auto; color: var(--ab-muted); font-size: .72rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.project-tabs { display: flex; flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; gap: 5px; overflow-x: auto; padding: 1px 0 3px; scrollbar-width: thin; }
+.project-chip { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--ab-line); border-radius: 999px; color: var(--ab-muted); background: var(--ab-surface); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.project-chip:hover, .project-chip:focus-visible { border-color: #aebdce; color: var(--ab-ink); background: #f8fafc; }
+.project-chip[aria-selected="true"], .project-chip.active { border-color: var(--ab-blue); color: var(--ab-blue); background: #eef4ff; }
 /* Preserve the toolbar layout when the async label changes to "Refreshing…". */
 #refresh-button { flex: 0 0 7rem; inline-size: 7rem; white-space: nowrap; }
 .updated-at { margin: 0; color: #9fb0c9; font-size: .77rem; white-space: nowrap; }
 
-.page-shell { width: min(1480px, 100%); margin: 0 auto; padding: 28px clamp(14px, 4vw, 56px) 56px; }
+.page-shell { width: min(1480px, 100%); margin: 0 auto; padding: 16px clamp(14px, 4vw, 56px) 56px; }
 .button { font-size: .85rem; font-weight: 700; }
 .button-secondary { color: var(--ab-ink); background: var(--ab-surface); border-color: var(--ab-line); }
 .app-header .button-secondary { color: #f5f8ff; background: #263750; border-color: #4b5c77; }
@@ -121,8 +121,6 @@ h1 { margin-bottom: 0; font-size: 1.45rem; letter-spacing: -.025em; }
 @media (max-width: 860px) {
   .app-header { grid-template-columns: 1fr; gap: 15px; }
   .toolbar { flex-wrap: wrap; }
-  .project-navigation { flex: 1 1 100%; }
-  .project-tabs { max-width: none; flex: 1; }
 }
 @media (max-width: 620px) {
   .page-shell { padding-top: 18px; }

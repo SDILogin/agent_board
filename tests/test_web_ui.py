@@ -111,6 +111,12 @@ def test_bootstrap_assets_are_local_and_components_use_documented_classes(page, 
     expect(page.locator(".card-copy-button")).to_have_class(re.compile(r".*\bbtn\b.*"))
     expect(page.locator(".card-copy-button svg")).to_have_count(1)
     expect(page.locator("#task-dialog")).to_have_class(re.compile(r".*\bmodal\b.*"))
+    expect(page.locator(".app-header .project-navigation")).to_have_count(0)
+    expect(page.locator(".page-shell > #project-navigation")).to_have_count(1)
+    expect(page.locator(".app-header .eyebrow")).to_have_count(0)
+    assert page.locator(".page-shell > #project-navigation").evaluate(
+        "element => element.compareDocumentPosition(document.querySelector('#status-banner')) & Node.DOCUMENT_POSITION_FOLLOWING"
+    )
     assert external_requests == []
 
 

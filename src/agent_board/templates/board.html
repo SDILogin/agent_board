@@ -12,16 +12,9 @@
     <header class="app-header">
       <div class="brand-lockup">
         <span class="brand-accent" aria-hidden="true"></span>
-        <div>
-          <p class="eyebrow">Local-first coordination</p>
-          <h1>Agent Board</h1>
-        </div>
+        <h1>Agent Board</h1>
       </div>
       <div class="toolbar" aria-label="Board controls">
-        <nav id="project-navigation" class="project-navigation" aria-label="Projects">
-          <span class="project-navigation-label">Projects</span>
-          <div id="project-tabs" class="project-tabs nav nav-pills" role="tablist" aria-label="Projects"></div>
-        </nav>
         <button id="refresh-button" class="button button-secondary btn btn-outline-light" type="button">
           Refresh
         </button>
@@ -30,6 +23,11 @@
     </header>
 
     <main class="page-shell">
+      <nav id="project-navigation" class="project-navigation" aria-label="Projects">
+        <span class="project-navigation-label">Projects</span>
+        <div id="project-tabs" class="project-tabs nav nav-pills" role="tablist" aria-label="Projects"></div>
+      </nav>
+
       <section id="status-banner" class="status-banner alert alert-warning" role="status" hidden>
         <div>
           <strong id="status-title">Board is out of date</strong>

@@ -29,7 +29,7 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 
 | Agent Board UI | Bootstrap foundation | Application-owned behavior |
 | --- | --- | --- |
-| Project selector | `nav nav-pills` / `nav-link` visual language | URL selection, ordered projects, roving tab focus, polling, and horizontal scrolling |
+| Project selector | Compact content-level `nav nav-pills` / `nav-link` visual language | URL selection, ordered projects, roving tab focus, polling, and horizontal scrolling |
 | Task and empty states | `card`, `card-body` | Compact adaptive task-grid rows, status icons, icon-only copy actions, hover/focus description previews, and the empty state |
 | Refresh, retry, copy, and close | `btn`, `btn-outline-*`, `btn-close` | Copy feedback and route-aware close behavior |
 | State counts | `badge` | Neutral count presentation shared by every column |
@@ -44,6 +44,6 @@ The `:root` block in `board.css` is the single source for Agent Board tokens. `-
 - The task detail uses Bootstrap modal semantics (`aria-modal`, labelled title, Escape/backdrop close, and focus return). Route/history behavior remains the responsibility of `board.js`; the vendor bundle supplies only the modal primitive.
 - The dashboard uses one adaptive CSS Grid rather than fixed Kanban columns. It uses `repeat(auto-fit, minmax(270px, 1fr))`: narrow phones resolve to one column, foldable/tablet widths to two, and wider desktop screens to three or more. Task rows flow left-to-right and then top-to-bottom in status order: in progress, todo, done. The status summary is compact and the task-list hooks remain separate for rendering and accessibility.
 - Every task row carries a small status icon at the left. Semantic TODO, in-progress, and done colors are reserved for those icons and the compact status summary; task surfaces, borders, and counts remain neutral.
-- The product header is text-led and uses a slim accent rule rather than an avatar or profile-like brand mark.
+- The product header is a compact text-led application bar containing only the Agent Board title, Refresh control, and last-update time. It uses a slim accent rule rather than an avatar or profile-like brand mark. Project navigation is rendered as the first compact content section below the header.
 - Dashboard task cards stay intentionally compact: the title opens the full modal and the adjacent icon-only button copies the reference. Pointer hover and keyboard focus may reveal a non-interactive description preview; touch users use the modal, which remains the authoritative detail surface. Icon-only controls require an accessible name and visible focus state.
 - `board.js` owns API requests, DOM rendering, safe `textContent` insertion, polling, URL/history synchronization, and state transitions. Polling compares render keys before replacing project or task elements, and project selection adjusts only the pill row's horizontal scroll; background refreshes must not move the page or replace unchanged focused elements. Bootstrap owns presentational primitives and modal mechanics. `board.css` owns Agent Board tokens, Kanban layout, responsive behavior, and application-specific state styling.
