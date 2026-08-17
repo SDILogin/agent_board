@@ -17,11 +17,3 @@ The script starts Agent Board and installs the shared `agent-board` skill for de
 Open the board at <http://localhost:8080/>.
 
 ![Agent Board screenshot](docs/images/agent-board.png)
-
-## Test
-
-```bash
-uv sync
-uv run playwright install chromium
-uv run pytest
-```
