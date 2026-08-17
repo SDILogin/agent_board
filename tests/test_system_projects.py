@@ -1,6 +1,16 @@
 from openapi_spec_validator import validate
 
-from .helpers import API, assert_json_error, claim, create_project, items, project_url, project_tasks_url
+from .helpers import (
+    API,
+    assert_json_error,
+    claim,
+    complete,
+    create_project,
+    create_task,
+    items,
+    project_tasks_url,
+    project_url,
+)
 
 
 def test_fresh_database_has_no_projects(client):
@@ -139,6 +149,22 @@ def test_project_list_is_in_generated_id_order(client):
     first = create_project(client, "First")
     second = create_project(client, "Second")
     assert [p["id"] for p in items(client.get(f"{API}/projects"))] == [first["id"], second["id"]]
+
+
+def test_project_list_includes_todo_and_active_task_counts(client):
+    first = create_project(client, "First")
+    second = create_project(client, "Second")
+    create_task(client, first["id"], "Todo")
+    active = create_task(client, first["id"], "Active")
+    done = create_task(client, first["id"], "Done")
+    claim(client, active["id"], "active-owner")
+    claim(client, done["id"], "done-owner")
+    complete(client, done["id"], "done-owner")
+
+    projects = items(client.get(f"{API}/projects"))
+
+    counts = [(project["todo_count"], project["active_task_count"]) for project in projects]
+    assert counts == [(1, 1), (0, 0)]
 
 
 def test_project_delete_requires_confirmation_and_respects_active_tasks(client):

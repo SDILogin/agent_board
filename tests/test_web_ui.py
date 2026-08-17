@@ -142,7 +142,7 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     expect(page.locator("#todo-list .task-preview-metadata")).to_contain_text("Unassigned")
 
 
-def test_adaptive_task_grid_orders_states_and_uses_status_icons(
+def test_adaptive_task_grid_orders_states_and_uses_status_indicators(
     page, api_request, ui_server
 ):
     project = create_project(api_request, "Visual semantics")
@@ -162,7 +162,7 @@ def test_adaptive_task_grid_orders_states_and_uses_status_icons(
         "elements => elements.map(element => Number(element.dataset.taskId))"
     )
     assert ordered_ids == [active["id"], todo["id"], done["id"]]
-    assert page.locator("#board .task-status-icon").all_text_contents() == ["↗", "○", "✓"]
+    assert page.locator("#board .task-status-icon").all_text_contents() == ["", "○", "✓"]
     styles = page.evaluate(
         """() => ({
           gridColumns: getComputedStyle(document.querySelector('#board')).gridTemplateColumns,
@@ -170,11 +170,21 @@ def test_adaptive_task_grid_orders_states_and_uses_status_icons(
             .map(element => getComputedStyle(element).backgroundColor),
           iconColors: [...document.querySelectorAll('.task-status-icon')]
             .map(element => getComputedStyle(element).color),
+          activeAnimation: getComputedStyle(
+            document.querySelector('.task-status-icon.status-in-progress'),
+            '::before',
+          ).animationName,
+          summaryAnimation: getComputedStyle(
+            document.querySelector('.board-summary-item.status-in-progress .status-icon'),
+            '::before',
+          ).animationName,
         })"""
     )
     assert len(styles["gridColumns"].split()) >= 3
     assert len(set(styles["countBackgrounds"])) == 1
     assert len(set(styles["iconColors"])) == 3
+    assert styles["activeAnimation"] == "status-spin"
+    assert styles["summaryAnimation"] == "none"
     page.set_viewport_size({"width": 700, "height": 844})
     assert len(page.evaluate("getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ')")) == 2
     page.set_viewport_size({"width": 390, "height": 844})
@@ -228,17 +238,23 @@ def test_project_tabs_are_id_ordered_and_expose_selected_state(page, api_request
     first = create_project(api_request, "Agent Board")
     second = create_project(api_request, "Frontend")
     third = create_project(api_request, "Backend")
+    create_task(api_request, first["id"], "First todo")
+    create_task(api_request, first["id"], "Second todo")
+    active = create_task(api_request, second["id"], "Active task")
+    claim(api_request, active["id"], "active-agent")
 
     goto_board(page, ui_server)
     tabs = page.locator("#project-tabs [role=tab]")
-    expect(tabs).to_have_text(
-        [f"Agent Board · #{first['id']}", f"Frontend · #{second['id']}", f"Backend · #{third['id']}"]
-    )
+    expect(tabs).to_have_text(["Agent Board · ○ 2", "Frontend · ○ 0", "Backend · ○ 0"])
     expect(tabs.nth(0)).to_have_attribute("aria-selected", "true")
     expect(tabs.nth(0)).to_have_attribute("tabindex", "0")
     expect(tabs.nth(1)).to_have_attribute("aria-selected", "false")
     expect(tabs.nth(1)).to_have_attribute("tabindex", "-1")
-    expect(tabs.nth(0)).to_have_attribute("aria-label", f"Agent Board · #{first['id']}")
+    expect(tabs.nth(0)).to_have_attribute("aria-label", "Agent Board · 2 pending tasks, 0 active tasks")
+    expect(tabs.nth(0)).not_to_have_class(re.compile(r".*\bhas-active-tasks\b.*"))
+    expect(tabs.nth(1)).to_have_attribute("aria-label", "Frontend · 0 pending tasks, 1 active task")
+    expect(tabs.nth(1)).to_have_class(re.compile(r".*\bhas-active-tasks\b.*"))
+    assert tabs.nth(1).evaluate("element => getComputedStyle(element).borderColor") == "rgb(189, 116, 16)"
 
 
 def test_project_tabs_support_arrow_home_and_end_navigation(page, api_request, ui_server):
@@ -438,14 +454,20 @@ def test_automatic_refresh_reflects_agent_changes(page, api_request, ui_server):
     project = create_project(api_request, "Updates")
     task = create_task(api_request, project["id"], "Agent-managed task")
     goto_board(page, ui_server)
+    project_tab = page.locator(f'[role="tab"][data-project-id="{project["id"]}"]')
+    expect(project_tab).to_have_text("Updates · ○ 1")
     initial_history_length = page.evaluate("history.length")
     initial_url = page.url
     claim(api_request, task["id"], "agent-poll")
     expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task", timeout=7000)
+    expect(project_tab).to_have_text("Updates · ○ 0")
+    expect(project_tab).to_have_class(re.compile(r".*\bhas-active-tasks\b.*"))
     assert page.evaluate("history.length") == initial_history_length
     assert page.url == initial_url
     request_json(api_request, "POST", f"/api/agent_board/tasks/{task['id']}/release", {"session_id": "agent-poll"})
     expect(page.locator("#todo-list")).to_contain_text("Agent-managed task", timeout=7000)
+    expect(project_tab).to_have_text("Updates · ○ 1")
+    expect(project_tab).not_to_have_class(re.compile(r".*\bhas-active-tasks\b.*"))
     claim(api_request, task["id"], "agent-poll")
     expect(page.locator("#in-progress-list")).to_contain_text("Agent-managed task", timeout=7000)
     assert page.evaluate("history.length") == initial_history_length

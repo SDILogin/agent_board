@@ -54,6 +54,7 @@ h1 { margin-bottom: 0; font-size: 1.2rem; letter-spacing: -.025em; }
 .project-chip { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--ab-line); border-radius: 999px; color: var(--ab-muted); background: var(--ab-surface); font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .project-chip:hover, .project-chip:focus-visible { border-color: #aebdce; color: var(--ab-ink); background: #f8fafc; }
 .project-chip[aria-selected="true"], .project-chip.active { border-color: var(--ab-blue); color: var(--ab-blue); background: #eef4ff; }
+.project-chip.has-active-tasks { border-color: var(--ab-active); box-shadow: inset 0 0 0 1px var(--ab-active); }
 .updated-at { margin: 0; color: #9fb0c9; font-size: .77rem; white-space: nowrap; }
 
 .page-shell { width: min(1480px, 100%); margin: 0 auto; padding: 16px clamp(14px, 4vw, 56px) 56px; }
@@ -74,6 +75,18 @@ h1 { margin-bottom: 0; font-size: 1.2rem; letter-spacing: -.025em; }
 .status-todo .status-icon, .task-status-icon.status-todo { color: var(--ab-todo); }
 .status-in-progress .status-icon, .task-status-icon.status-in-progress { color: var(--ab-active); }
 .status-done .status-icon, .task-status-icon.status-done { color: var(--ab-done); }
+.status-in-progress .status-icon::before, .task-status-icon.status-in-progress::before {
+  width: .72rem;
+  height: .72rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: "";
+}
+.task-status-icon.status-in-progress::before {
+  animation: status-spin 800ms linear infinite;
+}
+@keyframes status-spin { to { transform: rotate(360deg); } }
 .count-badge { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 7px; border: 1px solid var(--ab-line); border-radius: 999px; color: var(--ab-ink); background: var(--ab-canvas); font-size: .78rem; font-weight: 750; }
 .task-list { display: contents; }
 .task-card-shell { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 38px; border: 1px solid var(--ab-line); border-radius: 8px; background: var(--ab-surface); box-shadow: var(--ab-shadow-sm); isolation: isolate; transition: border-color 120ms ease, box-shadow 120ms ease; }
@@ -132,4 +145,7 @@ h1 { margin-bottom: 0; font-size: 1.2rem; letter-spacing: -.025em; }
 }
 @media (hover: none) {
   .task-preview { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-status-icon.status-in-progress::before { animation: none; }
 }

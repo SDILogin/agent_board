@@ -135,8 +135,14 @@ function addText(parent, tagName, className, text) {
 function projectsRenderKey() {
   return JSON.stringify([
     state.selectedProjectId,
-    state.projects.map((project) => [project.id, project.name]),
+    state.projects.map((project) => [project.id, project.name, project.todo_count, project.active_task_count]),
   ]);
+}
+
+function projectTaskSummary(project) {
+  const pendingLabel = `${project.todo_count} pending ${project.todo_count === 1 ? "task" : "tasks"}`;
+  const activeLabel = `${project.active_task_count} active ${project.active_task_count === 1 ? "task" : "tasks"}`;
+  return { visible: `${project.name} · ○ ${project.todo_count}`, accessible: `${project.name} · ${pendingLabel}, ${activeLabel}` };
 }
 
 function revealProjectTabHorizontally(tab) {
@@ -160,16 +166,18 @@ function renderProjects() {
     const tab = document.createElement("button");
     tab.type = "button";
     const selected = project.id === state.selectedProjectId;
-    tab.className = `nav-link project-chip${selected ? " active" : ""}`;
+    const hasActiveTasks = project.active_task_count > 0;
+    const summary = projectTaskSummary(project);
+    tab.className = `nav-link project-chip${selected ? " active" : ""}${hasActiveTasks ? " has-active-tasks" : ""}`;
     tab.id = `project-tab-${project.id}`;
     tab.dataset.projectId = String(project.id);
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", "board");
-    tab.setAttribute("aria-label", `${project.name} · #${project.id}`);
+    tab.setAttribute("aria-label", summary.accessible);
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
-    tab.title = `${project.name} · #${project.id}`;
-    tab.textContent = `${project.name} · #${project.id}`;
+    tab.title = summary.accessible;
+    tab.textContent = summary.visible;
     elements.projectTabs.append(tab);
   });
   state.projectsRenderKey = renderKey;
@@ -271,7 +279,7 @@ function positionTaskPreview(shell, preview) {
 }
 
 function taskStateSymbol(state) {
-  return { in_progress: "↗", todo: "○", done: "✓" }[state] || "•";
+  return { in_progress: "", todo: "○", done: "✓" }[state] ?? "•";
 }
 
 function renderCard(task) {

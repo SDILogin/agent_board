@@ -131,7 +131,15 @@ def list_projects():
     failure = _no_query()
     if failure:
         return failure
-    rows = get_db().execute("SELECT id, name, created_at, updated_at FROM projects ORDER BY id").fetchall()
+    rows = get_db().execute(
+        """SELECT projects.id, projects.name, projects.created_at, projects.updated_at,
+                  COUNT(CASE WHEN tasks.state = 'todo' THEN 1 END) AS todo_count,
+                  COUNT(CASE WHEN tasks.state = 'in_progress' THEN 1 END) AS active_task_count
+             FROM projects
+             LEFT JOIN tasks ON tasks.project_id = projects.id
+            GROUP BY projects.id
+            ORDER BY projects.id"""
+    ).fetchall()
     return jsonify(items=[_dict(row) for row in rows])
 
 
