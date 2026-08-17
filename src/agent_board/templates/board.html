@@ -52,36 +52,26 @@
       </section>
 
       <section id="board" class="board" role="tabpanel" aria-label="Project task board" hidden>
-        <div class="column column-todo card" data-state="todo">
-          <div class="column-heading">
-            <div>
-              <p class="column-kicker">Queue</p>
-              <h2>TODO</h2>
-            </div>
-            <span id="todo-count" class="count-badge badge">0</span>
-          </div>
-          <div id="todo-list" class="task-list" aria-label="Todo tasks"></div>
-        </div>
-        <div class="column column-in-progress card" data-state="in_progress">
-          <div class="column-heading">
-            <div>
-              <p class="column-kicker">Active work</p>
-              <h2>IN PROGRESS</h2>
-            </div>
+        <div class="board-summary" aria-label="Task counts">
+          <div class="board-summary-item status-in-progress">
+            <span class="status-icon" aria-hidden="true">↗</span>
+            <span>In progress</span>
             <span id="in-progress-count" class="count-badge badge">0</span>
           </div>
-          <div id="in-progress-list" class="task-list" aria-label="In progress tasks"></div>
-        </div>
-        <div class="column column-done card" data-state="done">
-          <div class="column-heading">
-            <div>
-              <p class="column-kicker">Completed</p>
-              <h2>DONE</h2>
-            </div>
+          <div class="board-summary-item status-todo">
+            <span class="status-icon" aria-hidden="true">○</span>
+            <span>Todo</span>
+            <span id="todo-count" class="count-badge badge">0</span>
+          </div>
+          <div class="board-summary-item status-done">
+            <span class="status-icon" aria-hidden="true">✓</span>
+            <span>Done</span>
             <span id="done-count" class="count-badge badge">0</span>
           </div>
-          <div id="done-list" class="task-list" aria-label="Done tasks"></div>
         </div>
+        <div id="in-progress-list" class="task-list" aria-label="In progress tasks"></div>
+        <div id="todo-list" class="task-list" aria-label="Todo tasks"></div>
+        <div id="done-list" class="task-list" aria-label="Done tasks"></div>
       </section>
     </main>
 

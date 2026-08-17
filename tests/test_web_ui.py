@@ -135,35 +135,43 @@ def test_projects_and_tasks_render_in_state_columns(page, api_request, ui_server
     expect(page.locator("#todo-list .task-preview-metadata")).to_contain_text("Unassigned")
 
 
-def test_columns_are_neutral_and_only_status_labels_use_state_colors(
+def test_adaptive_task_grid_orders_states_and_uses_status_icons(
     page, api_request, ui_server
 ):
     project = create_project(api_request, "Visual semantics")
-    create_task(api_request, project["id"], "Todo task")
+    todo = create_task(api_request, project["id"], "Todo task")
     active = create_task(api_request, project["id"], "Active task")
     done = create_task(api_request, project["id"], "Done task")
     claim(api_request, active["id"], "visual-agent")
     claim(api_request, done["id"], "visual-agent")
     complete(api_request, done["id"], "visual-agent")
 
+    page.set_viewport_size({"width": 1440, "height": 900})
     goto_board(page, ui_server)
-    expect(page.locator(".task-state")).to_have_count(0)
+    expect(page.locator("#board")).to_be_visible()
+    expect(page.locator(".column")).to_have_count(0)
+    expect(page.locator("#board .task-status-icon")).to_have_count(3)
+    ordered_ids = page.locator("#board [data-task-id]").evaluate_all(
+        "elements => elements.map(element => Number(element.dataset.taskId))"
+    )
+    assert ordered_ids == [active["id"], todo["id"], done["id"]]
+    assert page.locator("#board .task-status-icon").all_text_contents() == ["↗", "○", "✓"]
     styles = page.evaluate(
         """() => ({
-          columnBackgrounds: [...document.querySelectorAll('.column')]
-            .map(element => getComputedStyle(element).backgroundColor),
-          columnBorders: [...document.querySelectorAll('.column')]
-            .map(element => getComputedStyle(element).borderTopColor),
+          gridColumns: getComputedStyle(document.querySelector('#board')).gridTemplateColumns,
           countBackgrounds: [...document.querySelectorAll('.count-badge')]
             .map(element => getComputedStyle(element).backgroundColor),
-          headingColors: [...document.querySelectorAll('.column h2')]
+          iconColors: [...document.querySelectorAll('.task-status-icon')]
             .map(element => getComputedStyle(element).color),
         })"""
     )
-    assert len(set(styles["columnBackgrounds"])) == 1
-    assert len(set(styles["columnBorders"])) == 1
+    assert len(styles["gridColumns"].split()) >= 3
     assert len(set(styles["countBackgrounds"])) == 1
-    assert len(set(styles["headingColors"])) == 3
+    assert len(set(styles["iconColors"])) == 3
+    page.set_viewport_size({"width": 700, "height": 844})
+    assert len(page.evaluate("getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ')")) == 2
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert len(page.evaluate("getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ')")) == 1
     expect(page.locator(".brand-mark")).to_have_count(0)
     expect(page.locator(".brand-accent")).to_be_visible()
 
@@ -576,7 +584,9 @@ def test_narrow_view_keeps_board_scrollable_and_dialog_usable(page, api_request,
     page.set_viewport_size({"width": 390, "height": 844})
     goto_board(page, ui_server)
     board = page.locator("#board")
-    assert board.evaluate("element => element.scrollWidth > element.clientWidth")
+    grid = page.locator("#board")
+    assert grid.evaluate("element => element.scrollWidth == element.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth == document.documentElement.clientWidth")
     assert not page.evaluate(
         """() => {
           const brand = document.querySelector('.brand-lockup').getBoundingClientRect();

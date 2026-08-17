@@ -271,6 +271,10 @@ function positionTaskPreview(shell, preview) {
   });
 }
 
+function taskStateSymbol(state) {
+  return { in_progress: "↗", todo: "○", done: "✓" }[state] || "•";
+}
+
 function renderCard(task) {
   const shell = document.createElement("article");
   shell.className = "task-card-shell";
@@ -280,6 +284,10 @@ function renderCard(task) {
   card.dataset.taskId = String(task.id);
   card.setAttribute("aria-label", `Open details for task ${task.id}, ${formatEventType(task.state)}: ${task.title}`);
   card.addEventListener("click", () => openTask(task.id, { historyMode: "push" }));
+  const stateClass = task.state.replaceAll("_", "-");
+  const stateIcon = addText(card, "span", `task-status-icon status-${stateClass}`, taskStateSymbol(task.state));
+  stateIcon.setAttribute("aria-hidden", "true");
+  stateIcon.title = formatEventType(task.state);
   addText(card, "h3", "task-card-title", task.title);
   const copy = document.createElement("button");
   copy.type = "button";
@@ -328,12 +336,11 @@ function renderBoard() {
   const renderKey = boardRenderKey();
   if (renderKey === state.boardRenderKey) return;
 
-  ["todo", "in_progress", "done"].forEach((status) => {
+  ["in_progress", "todo", "done"].forEach((status) => {
     const tasks = state.tasks.filter((task) => task.state === status);
     elements.counts[status].textContent = String(tasks.length);
     elements.lists[status].replaceChildren();
-    if (!tasks.length) addText(elements.lists[status], "p", "column-empty", "No tasks in this column.");
-    else tasks.forEach((task) => elements.lists[status].append(renderCard(task)));
+    tasks.forEach((task) => elements.lists[status].append(renderCard(task)));
   });
   state.boardRenderKey = renderKey;
 }
